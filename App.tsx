@@ -1,20 +1,297 @@
+import { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import {
+  createNavigationContainerRef,
+  NavigationContainer,
+} from '@react-navigation/native';
+import {
+  createNativeStackNavigator,
+  type NativeStackNavigationOptions,
+} from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { colors, InlineNotice } from './src/components/ui';
+import { AppProvider, useApp } from './src/context';
+import {
+  ForgotPasswordScreen,
+  LoginScreen,
+  RegisterScreen,
+  VerifyAccountScreen,
+  WelcomeScreen,
+} from './src/screens/AuthScreens';
+import {
+  BookingDetailScreen,
+  BookingHistoryScreen,
+  CreateRequestScreen,
+  LocationPickerScreen,
+  MatchingScreen,
+  ReviewScreen,
+} from './src/screens/BookingScreens';
+import {
+  AccountScreen,
+  NotificationsScreen,
+  SavedLocationsScreen,
+  SettingsScreen,
+  SupportScreen,
+} from './src/screens/AccountScreens';
+import {
+  CategoriesScreen,
+  CategoryScreen,
+  ProviderProfileScreen,
+  SearchScreen,
+  ServiceDetailScreen,
+} from './src/screens/ExploreScreens';
+import HomeScreen from './src/screens/HomeScreen';
+import type {
+  CustomerTabParamList,
+  ProviderTabParamList,
+  RootStackParamList,
+} from './src/types';
+import {
+  ProviderActivityScreen,
+  ProviderBusinessScreen,
+  ProviderDashboardScreen,
+  ProviderJobsScreen,
+  ProviderSettingsScreen,
+} from './src/screens/ProviderScreens';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tabs = createBottomTabNavigator<CustomerTabParamList>();
+const ProviderTabs = createBottomTabNavigator<ProviderTabParamList>();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+function CustomerTabs() {
+  return (
+    <Tabs.Navigator
+      initialRouteName="Discover"
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.greenDark,
+        tabBarInactiveTintColor: '#8b968f',
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarIcon: ({ focused }) => {
+          const icon = {
+            Discover: '⌖',
+            Bookings: '▣',
+            Activity: '♧',
+            Account: '◉',
+          }[route.name];
+          return (
+            <View
+              style={[
+                styles.tabIconWrap,
+                focused && styles.tabIconWrapActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.tabIcon,
+                  focused && styles.tabIconActive,
+                ]}
+              >
+                {icon}
+              </Text>
+            </View>
+          );
+        },
+      })}
+    >
+      <Tabs.Screen
+        name="Discover"
+        component={HomeScreen}
+        options={{ tabBarLabel: 'Discover' }}
+      />
+      <Tabs.Screen
+        name="Bookings"
+        component={BookingHistoryScreen}
+        options={{ tabBarLabel: 'Bookings' }}
+      />
+      <Tabs.Screen
+        name="Activity"
+        component={NotificationsScreen}
+        options={{ tabBarLabel: 'Activity' }}
+      />
+      <Tabs.Screen
+        name="Account"
+        component={AccountScreen}
+        options={{ tabBarLabel: 'Account' }}
+      />
+    </Tabs.Navigator>
+  );
+}
+
+function ProviderWorkspace() {
+  return (
+    <ProviderTabs.Navigator
+      initialRouteName="Dashboard"
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.greenDark,
+        tabBarInactiveTintColor: '#8b968f',
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarIcon: ({ focused }) => {
+          const icon = {
+            Dashboard: '◉',
+            Jobs: '▣',
+            Business: '⚒',
+            Activity: '♧',
+            Settings: '⚙',
+          }[route.name];
+          return (
+            <View style={[styles.tabIconWrap, focused && styles.tabIconWrapActive]}>
+              <Text style={[styles.tabIcon, focused && styles.tabIconActive]}>{icon}</Text>
+            </View>
+          );
+        },
+      })}
+    >
+      <ProviderTabs.Screen name="Dashboard" component={ProviderDashboardScreen} options={{ tabBarLabel: 'Home' }} />
+      <ProviderTabs.Screen name="Jobs" component={ProviderJobsScreen} options={{ tabBarLabel: 'Bookings' }} />
+      <ProviderTabs.Screen name="Business" component={ProviderBusinessScreen} options={{ tabBarLabel: 'Business' }} />
+      <ProviderTabs.Screen name="Activity" component={ProviderActivityScreen} options={{ tabBarLabel: 'Activity' }} />
+      <ProviderTabs.Screen name="Settings" component={ProviderSettingsScreen} options={{ tabBarLabel: 'Settings' }} />
+    </ProviderTabs.Navigator>
+  );
+}
+
+function RootNavigator() {
+  const { ready, onboardingComplete, startupError, user } = useApp();
+
+  useEffect(() => {
+    const subscription =
+      Notifications.addNotificationResponseReceivedListener((response) => {
+        const bookingId =
+          response.notification.request.content.data?.booking_id;
+        if (typeof bookingId === 'number' && navigationRef.isReady()) {
+          if (user?.role === 'service_provider') {
+            navigationRef.navigate('ProviderTabs', { screen: 'Dashboard' });
+          } else {
+            navigationRef.navigate('Booking', { bookingId });
+          }
+        }
+      });
+    return () => subscription.remove();
+  }, [user?.role]);
+
+  if (!ready) {
+    return (
+      <View style={styles.startup}>
+        <ActivityIndicator color={colors.green} size="large" />
+        <Text style={styles.startupText}>Getting Neybor ready…</Text>
+      </View>
+    );
+  }
+
+  const stackOptions: NativeStackNavigationOptions = {
+    headerShown: false,
+    contentStyle: { backgroundColor: colors.paper },
+    animation: 'slide_from_right',
+  };
+
+  return (
+    <NavigationContainer ref={navigationRef}>
+      <StatusBar style="dark" />
+      {startupError ? (
+        <View style={styles.startupNotice}>
+          <InlineNotice kind="error" message={startupError} />
+        </View>
+      ) : null}
+      <Stack.Navigator
+        initialRouteName={
+          user?.role === 'service_provider'
+            ? 'ProviderTabs'
+            : onboardingComplete
+              ? 'MainTabs'
+              : 'Welcome'
+        }
+        screenOptions={stackOptions}
+      >
+        <Stack.Screen name="Welcome" component={WelcomeScreen} />
+        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Register" component={RegisterScreen} />
+        <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+        <Stack.Screen name="VerifyAccount" component={VerifyAccountScreen} />
+        <Stack.Screen
+          name="MainTabs"
+          component={CustomerTabs}
+          options={{ animation: 'fade' }}
+        />
+        <Stack.Screen name="ProviderTabs" component={ProviderWorkspace} options={{ animation: 'fade' }} />
+        <Stack.Screen name="Search" component={SearchScreen} />
+        <Stack.Screen name="Categories" component={CategoriesScreen} />
+        <Stack.Screen name="Category" component={CategoryScreen} />
+        <Stack.Screen name="Service" component={ServiceDetailScreen} />
+        <Stack.Screen name="Provider" component={ProviderProfileScreen} />
+        <Stack.Screen name="Request" component={CreateRequestScreen} />
+        <Stack.Screen name="LocationPicker" component={LocationPickerScreen} />
+        <Stack.Screen name="SavedLocations" component={SavedLocationsScreen} />
+        <Stack.Screen name="Matching" component={MatchingScreen} />
+        <Stack.Screen name="Booking" component={BookingDetailScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="Support" component={SupportScreen} />
+        <Stack.Screen name="Review" component={ReviewScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
 
 export default function App() {
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <AppProvider>
+        <RootNavigator />
+      </AppProvider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  startup: {
     flex: 1,
-    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    backgroundColor: colors.paper,
+  },
+  startupText: { color: colors.muted, fontSize: 13 },
+  startupNotice: {
+    position: 'absolute',
+    top: 50,
+    left: 12,
+    right: 12,
+    zIndex: 2,
+  },
+  tabBar: {
+    minHeight: 76,
+    paddingTop: 7,
+    paddingBottom: 8,
+    borderTopColor: colors.line,
+    backgroundColor: colors.white,
+    elevation: 10,
+  },
+  tabLabel: { fontSize: 10, fontWeight: '700' },
+  tabIconWrap: {
+    width: 35,
+    height: 28,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tabIconWrapActive: { backgroundColor: colors.mint },
+  tabIcon: { color: '#849087', fontSize: 19, lineHeight: 23, fontWeight: '700' },
+  tabIconActive: { color: colors.greenDark },
 });
