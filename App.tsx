@@ -12,7 +12,7 @@ import {
 } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { colors, InlineNotice } from './src/components/ui';
+import { colors, Icon, InlineNotice, palette, type IconName } from './src/components/ui';
 import { AppProvider, useApp } from './src/context';
 import {
   ForgotPasswordScreen,
@@ -51,6 +51,7 @@ import type {
 } from './src/types';
 import {
   ProviderActivityScreen,
+  ProviderApplicationScreen,
   ProviderBusinessScreen,
   ProviderDashboardScreen,
   ProviderJobsScreen,
@@ -77,32 +78,26 @@ function CustomerTabs() {
       initialRouteName="Discover"
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.greenDark,
-        tabBarInactiveTintColor: '#8b968f',
+        tabBarActiveTintColor: palette.ink,
+        tabBarInactiveTintColor: palette.faint,
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabLabel,
+        tabBarItemStyle: styles.tabItem,
         tabBarIcon: ({ focused }) => {
-          const icon = {
-            Discover: '⌖',
-            Bookings: '▣',
-            Activity: '♧',
-            Account: '◉',
-          }[route.name];
+          const icon: IconName = {
+            Discover: 'home',
+            Bookings: 'list',
+            Activity: 'bell',
+            Account: 'user',
+          }[route.name] as IconName;
           return (
-            <View
-              style={[
-                styles.tabIconWrap,
-                focused && styles.tabIconWrapActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.tabIcon,
-                  focused && styles.tabIconActive,
-                ]}
-              >
-                {icon}
-              </Text>
+            <View style={[styles.tabIconWrap, focused && styles.tabIconWrapActive]}>
+              <Icon
+                name={icon}
+                size={21}
+                color={focused ? palette.ink : palette.faint}
+                weight={focused ? 2.4 : 2}
+              />
             </View>
           );
         },
@@ -138,21 +133,27 @@ function ProviderWorkspace() {
       initialRouteName="Dashboard"
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.greenDark,
-        tabBarInactiveTintColor: '#8b968f',
+        tabBarActiveTintColor: palette.ink,
+        tabBarInactiveTintColor: palette.faint,
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabLabel,
+        tabBarItemStyle: styles.tabItem,
         tabBarIcon: ({ focused }) => {
-          const icon = {
-            Dashboard: '◉',
-            Jobs: '▣',
-            Business: '⚒',
-            Activity: '♧',
-            Settings: '⚙',
-          }[route.name];
+          const icon: IconName = {
+            Dashboard: 'home',
+            Jobs: 'list',
+            Business: 'document',
+            Activity: 'bell',
+            Settings: 'settings',
+          }[route.name] as IconName;
           return (
             <View style={[styles.tabIconWrap, focused && styles.tabIconWrapActive]}>
-              <Text style={[styles.tabIcon, focused && styles.tabIconActive]}>{icon}</Text>
+              <Icon
+                name={icon}
+                size={21}
+                color={focused ? palette.ink : palette.faint}
+                weight={focused ? 2.4 : 2}
+              />
             </View>
           );
         },
@@ -230,6 +231,7 @@ function RootNavigator() {
           options={{ animation: 'fade' }}
         />
         <Stack.Screen name="ProviderTabs" component={ProviderWorkspace} options={{ animation: 'fade' }} />
+        <Stack.Screen name="ProviderApplication" component={ProviderApplicationScreen} />
         <Stack.Screen name="Search" component={SearchScreen} />
         <Stack.Screen name="Categories" component={CategoriesScreen} />
         <Stack.Screen name="Category" component={CategoryScreen} />
@@ -276,22 +278,22 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   tabBar: {
-    minHeight: 76,
-    paddingTop: 7,
-    paddingBottom: 8,
-    borderTopColor: colors.line,
-    backgroundColor: colors.white,
-    elevation: 10,
+    minHeight: 64,
+    paddingTop: 8,
+    paddingBottom: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: palette.line,
+    backgroundColor: palette.white,
+    elevation: 0,
   },
-  tabLabel: { fontSize: 10, fontWeight: '700' },
+  tabItem: { paddingVertical: 2 },
+  tabLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.1 },
   tabIconWrap: {
-    width: 35,
-    height: 28,
+    width: 40,
+    height: 26,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabIconWrapActive: { backgroundColor: colors.mint },
-  tabIcon: { color: '#849087', fontSize: 19, lineHeight: 23, fontWeight: '700' },
-  tabIconActive: { color: colors.greenDark },
+  tabIconWrapActive: { backgroundColor: palette.brandSoft },
 });
