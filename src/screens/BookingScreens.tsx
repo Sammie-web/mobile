@@ -271,7 +271,7 @@ export function CreateRequestScreen() {
               return tomorrow.toISOString();
             })()
           : undefined;
-      const response = await api.createBooking( {
+      const response = await api.createBooking({
         service_id: service.id,
         saved_location_id: location.id > 0 ? location.id : undefined,
         address: location.address,
@@ -318,7 +318,7 @@ export function CreateRequestScreen() {
   const fareLabel = service
     ? service.price_type === 'quote'
       ? 'Quote on request'
-      : `↦${Number(service.price_from ?? 0).toLocaleString('en-NG')}`
+      : `₦${Number(service.price_from ?? 0).toLocaleString('en-NG')}`
     : '—';
 
   return (
@@ -328,7 +328,7 @@ export function CreateRequestScreen() {
       </Heading>
 
       {/* Route card — Bolt's pickup/dropoff block */}
-      <CArd padded={false} style={{ paddingHorizontal: spacing.lg }}>
+      <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
         <AddressRow
           label="PICKUP"
           value={location?.address ?? 'Choose where they should meet you'}
@@ -339,7 +339,7 @@ export function CreateRequestScreen() {
           label="SERVICE"
           value={
             service
-              ? `${service.name} � ${service.provider.business_name ?? service.provider.name}`
+              ? `${service.name} · ${service.provider.business_name ?? service.provider.name}`
               : 'Loading service'
           }
           tone="end"
@@ -376,7 +376,7 @@ export function CreateRequestScreen() {
               <Text style={styles.optionTitle}>{service.name}</Text>
               <Text style={styles.optionMeta}>
                 {service.provider.business_name ?? service.provider.name}
-                {service.provider.is_verified ? ' � Verified' : ''}
+                {service.provider.is_verified ? ' · Verified' : ''}
               </Text>
               <Rating
                 value={service.provider.rating}
@@ -402,7 +402,7 @@ export function CreateRequestScreen() {
           onChange={setSchedule}
           options={[
             { value: 'asap', label: 'As soon as possible' },
-            { value: 'tomorrow', label: 'Tomorrow � 9:00' },
+            { value: 'tomorrow', label: 'Tomorrow · 9:00' },
           ]}
         />
       </View>
@@ -421,7 +421,7 @@ export function CreateRequestScreen() {
       {error ? <InlineNotice kind="error" message={error} /> : null}
 
       <Button
-        title={submitting ? 'Sending request… : 'Find a professional'}
+        title={submitting ? 'Sending request…' : 'Find a professional'}
         loading={submitting}
         onPress={() => void submit()}
       />
@@ -558,7 +558,7 @@ export function LocationPickerScreen() {
         }}
         style={StyleSheet.absoluteFill}
       >
-        <CaMera
+        <Camera
           ref={cameraRef}
           initialViewState={{
             center: [region.longitude, region.latitude],
@@ -617,7 +617,7 @@ export function LocationPickerScreen() {
           {error ? <InlineNotice kind="error" message={error} /> : null}
           {message ? <InlineNotice kind="success" message={message} /> : null}
           <Button
-            title={loadingLocation ? 'Finding you… : user ? 'Save location' : 'Use this location'}
+            title={loadingLocation ? 'Finding you…' : user ? 'Save location' : 'Use this location'}
             loading={saving || loadingLocation}
             onPress={() => void save()}
           />
@@ -957,7 +957,7 @@ export function BookingDetailScreen() {
 
       {/* Professional card */}
       {booking.provider ? (
-        <CArd onPress={() => navigation.navigate('Provider', { providerId: booking.provider!.id })}>
+        <Card onPress={() => navigation.navigate('Provider', { providerId: booking.provider!.id })}>
           <Row gap={spacing.md}>
             <Avatar
               name={providerName ?? 'Professional'}
@@ -997,7 +997,7 @@ export function BookingDetailScreen() {
         <Card>
           <Text style={styles.cardTitle}>We are looking for an available pro</Text>
           <Text style={styles.cardSub}>We will let you know when someone responds.</Text>
-        </CArd>
+        </Card>
       )}
 
       {/* Route block */}
@@ -1016,7 +1016,7 @@ export function BookingDetailScreen() {
       </Card>
 
       {booking.notes ? (
-        <CArd>
+        <Card>
           <Label>YOUR NOTE</Label>
           <Text style={[styles.cardSub, { marginTop: 4 }]}>{booking.notes}</Text>
         </Card>
@@ -1050,12 +1050,12 @@ export function BookingDetailScreen() {
 
       {/* Payment */}
       {booking.status === 'completed' && booking.quote_amount != null ? (
-        <CArd>
+        <Card>
           <Row justify="space-between">
             <Text style={styles.cardTitle}>Payment</Text>
             {booking.payment_status === 'paid' ? <Pill label="Paid" tone="brand" /> : null}
           </Row>
-          <Text style={styles.fareTotal}>↦${booking.quote_amount.toLocaleString()}</Text>
+          <Text style={styles.fareTotal}>₦{booking.quote_amount.toLocaleString()}</Text>
           {booking.payment_status === 'paid' ? null : booking.payment_id ? (
             <>
               {booking.payment_gateway ? (
@@ -1089,7 +1089,7 @@ export function BookingDetailScreen() {
           ) : (
             <Text style={styles.cardSub}>Online payments are not currently enabled.</Text>
           )}
-        </CArd>
+        </Card>
       ) : null}
 
       {booking.status === 'no_provider_available' ? (
@@ -1167,7 +1167,7 @@ export function ReviewScreen() {
         {[1, 2, 3, 4, 5].map((value) => (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${value} star{value === 1 ? '' : 's'}`}
+            accessibilityLabel={`${value} star${value === 1 ? '' : 's'}`}
             accessibilityState={{ selected: rating === value }}
             key={value}
             onPress={() => setRating(value)}
