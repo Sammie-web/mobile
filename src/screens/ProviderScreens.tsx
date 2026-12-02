@@ -20,7 +20,6 @@ import {
   Avatar,
   Button,
   Card,
-  colors,
   EmptyState,
   Heading,
   InlineNotice,
@@ -32,6 +31,7 @@ import {
   TextField,
 } from '../components/ui';
 import { useApp } from '../context';
+import { palette, radius, shadow, spacing, type } from '../theme';
 import type {
   AppNotification,
   Booking,
@@ -161,11 +161,13 @@ export function ProviderDashboardScreen() {
         </View>
         <Avatar name={profile.business_name || profile.name} uri={profile.avatar_url} size={52} />
       </View>
-      <Card>
+
+      {/* Bolt driver "you're online" hero — dark, full-bleed status block */}
+      <View style={styles.hero}>
         <View style={styles.statusRow}>
           <View style={styles.statusCopy}>
-            <Text style={styles.cardTitle}>{profile.is_available ? 'You are online' : 'You are offline'}</Text>
-            <Text style={styles.muted}>
+            <Text style={styles.heroTitle}>{profile.is_available ? 'You are online' : 'You are offline'}</Text>
+            <Text style={styles.heroSub}>
               {profile.is_available ? 'Eligible nearby requests can reach you.' : 'Go online when you are ready for work.'}
             </Text>
           </View>
@@ -173,14 +175,15 @@ export function ProviderDashboardScreen() {
         </View>
         <Button
           title={profile.is_available ? 'Go offline' : 'Go online'}
+          variant={profile.is_available ? 'secondary' : 'primary'}
           loading={busy}
           disabled={profile.verification_status !== 'verified'}
           onPress={() => void toggleAvailability()}
         />
         {profile.verification_status !== 'verified' ? (
-          <Text style={styles.muted}>Approval, verified email, identity document and an active service are required before going online.</Text>
+          <Text style={styles.heroNote}>Approval, verified email, identity document and an active service are required before going online.</Text>
         ) : null}
-      </Card>
+      </View>
       {error ? <InlineNotice kind="error" message={error} /> : null}
       {message ? <InlineNotice kind="success" message={message} /> : null}
       {!dashboard.email_verified ? (
@@ -919,35 +922,58 @@ function bookingStatusLabel(status: Booking['status']): string {
 
 function Stat({ title, value }: { title: string; value: string | number }) {
   return (
-    <Card style={styles.stat}>
+    <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.muted}>{title}</Text>
-    </Card>
+      <Text style={styles.statLabel}>{title}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  headerCopy: { flex: 1, gap: 4 },
-  businessName: { color: colors.ink, fontSize: 22, fontWeight: '800' },
-  cardTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' },
-  muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  dateText: { color: colors.muted, fontSize: 11 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  statusCopy: { flex: 1, gap: 4 },
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  stat: { width: '48%', minHeight: 88, justifyContent: 'center' },
-  statValue: { color: colors.greenDark, fontSize: 21, fontWeight: '800' },
-  review: { gap: 7, paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  headerCopy: { flex: 1, gap: 2 },
+  businessName: { ...type.title, color: palette.ink },
+  cardTitle: { ...type.bodyStrong, color: palette.ink },
+  muted: { ...type.small, color: palette.muted },
+  dateText: { ...type.caption, color: palette.muted },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  statusCopy: { flex: 1, gap: spacing.xs },
+
+  hero: {
+    backgroundColor: palette.ink,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...shadow.card,
+  },
+  heroTitle: { ...type.heading, color: palette.white },
+  heroSub: { ...type.small, color: 'rgba(255,255,255,0.72)' },
+  heroNote: { ...type.caption, color: 'rgba(255,255,255,0.6)' },
+
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  stat: {
+    width: '48%',
+    minHeight: 92,
+    justifyContent: 'center',
+    gap: 2,
+    backgroundColor: palette.white,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: palette.line,
+    padding: spacing.lg,
+  },
+  statValue: { ...type.title, color: palette.ink },
+  statLabel: { ...type.caption, color: palette.muted },
+  review: { gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   action: { flexGrow: 1, flexBasis: '45%' },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  multiline: { minHeight: 110, paddingTop: 14 },
-  serviceRow: { flexDirection: 'row', gap: 8, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  serviceActions: { alignItems: 'flex-end', gap: 12 },
-  actionText: { color: colors.green, fontWeight: '800', fontSize: 13 },
-  destructive: { color: colors.red },
-  portfolioRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  portfolioImage: { width: 68, height: 68, borderRadius: 12, backgroundColor: colors.mint },
-  jobTimeline: { gap: 5, paddingVertical: 5 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  multiline: { minHeight: 110, paddingTop: spacing.md },
+  serviceRow: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
+  serviceActions: { alignItems: 'flex-end', gap: spacing.md },
+  actionText: { ...type.smallStrong, color: palette.brandInk },
+  destructive: { color: palette.danger },
+  portfolioRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  portfolioImage: { width: 68, height: 68, borderRadius: radius.md, backgroundColor: palette.brandSoft },
+  jobTimeline: { gap: spacing.xs, paddingVertical: spacing.xs },
 });
