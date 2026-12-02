@@ -28,6 +28,7 @@ import {
   Icon,
   IconButton,
   InlineNotice,
+  Label,
   Rating,
   Row,
   StatusDot,
@@ -236,13 +237,15 @@ export default function HomeScreen() {
       }));
 
   const firstName = user?.name?.split(' ')[0];
-  const pickupLabel = location?.label ?? 'Benin City, Edo State';
+  const pickupLabel = location?.label
+    ? `${location.label} · ${location.address}`
+    : 'Benin City, Edo State';
 
   return (
     <View style={styles.root}>
       {/* ---------------- Map canvas ---------------- */}
       <Map
-        accessibilityLabel="Map of nearby service professionals. Move the map to explore another area."
+        accessibilityLabel="Interactive map of nearby service professionals. Move the map to explore another area."
         mapStyle={OPEN_MAP_STYLE}
         onRegionDidChange={(event) => onMapRegionChange(event.nativeEvent)}
         compass={false}
@@ -283,6 +286,20 @@ export default function HomeScreen() {
         })}
       </Map>
 
+      {/* Map hint — original copy, now a floating pill over the canvas */}
+      <View pointerEvents="none" style={[styles.mapHint, { top: insets.top + 64 }]}>
+        <Text style={styles.mapHintText}>Move the map to explore nearby</Text>
+      </View>
+
+      {services.length === 0 && !loading ? (
+        <View pointerEvents="none" style={styles.mapEmpty}>
+          <Text style={styles.mapEmptyTitle}>Your neighbourhood, at a glance</Text>
+          <Text style={styles.mapEmptyBody}>
+            Nearby verified pros will show up here. Try moving the map.
+          </Text>
+        </View>
+      ) : null}
+
       {/* ---------------- Floating top bar ---------------- */}
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
         <View style={styles.topRow}>
@@ -297,14 +314,17 @@ export default function HomeScreen() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Change your location"
+            accessibilityLabel="Choose a service location"
             onPress={() => navigation.navigate('LocationPicker')}
             style={styles.locationPill}
           >
             <StatusDot online />
-            <Text numberOfLines={1} style={styles.locationPillText}>
-              {pickupLabel}
-            </Text>
+            <View style={styles.locationCopy}>
+              <Text style={styles.locationCaption}>YOUR LOCATION</Text>
+              <Text numberOfLines={1} style={styles.locationPillText}>
+                {pickupLabel}
+              </Text>
+            </View>
             <Icon name="chevronDown" size={14} color={palette.inkSoft} />
           </Pressable>
 
@@ -319,32 +339,37 @@ export default function HomeScreen() {
 
       {/* ---------------- Map controls ---------------- */}
       <View style={[styles.mapControls, { bottom: layout.sheetPeek + insets.bottom + spacing.lg }]}>
-        <IconButton
-          name="pin"
-          accessibilityLabel="Recentre the map on my location"
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Refresh map around my current location"
           onPress={() => void useCurrentLocation()}
-          size={44}
-        />
+          style={({ pressed }) => [styles.recenterButton, pressed && { opacity: 0.9 }]}
+        >
+          <Text style={styles.recenterText}>◎ My location</Text>
+        </Pressable>
       </View>
 
       {/* ---------------- Bottom sheet ---------------- */}
       <BottomSheet peek={layout.sheetPeek} expandedHeight={560}>
         <View style={styles.sheetBody}>
-          <Text style={styles.greeting}>
-            {firstName ? `Where to, ${firstName}?` : 'What do you need today?'}
-          </Text>
+          <Label>
+            {firstName
+              ? `GOOD TO SEE YOU, ${firstName.toUpperCase()}`
+              : 'GOOD HELP, CLOSER'}
+          </Label>
+          <Text style={styles.greeting}>Find a trusted pro.</Text>
 
           {/* Destination / service search — the Bolt "Where to?" field */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Search for a service"
+            accessibilityLabel="Search nearby services"
             onPress={() => navigation.navigate('Search')}
             style={({ pressed }) => [styles.searchField, pressed && { opacity: 0.9 }]}
           >
             <View style={styles.searchDot} />
             <Text style={styles.searchPlaceholder}>What service do you need?</Text>
             <View style={styles.searchGo}>
-              <Icon name="search" size={16} color={palette.white} />
+              <Text style={styles.searchGoText}>SEARCH</Text>
             </View>
           </Pressable>
 
@@ -368,7 +393,7 @@ export default function HomeScreen() {
               />
             ))}
             <Chip
-              label="All services"
+              label="Browse all service categories ›"
               onPress={() => navigation.navigate('Categories')}
               icon="list"
             />
@@ -378,12 +403,24 @@ export default function HomeScreen() {
           {error ? <InlineNotice kind="error" message={error} /> : null}
           {categoryError ? <InlineNotice kind="error" message={categoryError} /> : null}
 
-          {/* Nearby professionals — Bolt's "nearby drivers" list */}
+          {/* Map section — original "Explore the map" / "Refresh" copy */}
           <Row justify="space-between" style={{ marginTop: spacing.xs }}>
+            <Text style={styles.sectionHeading}>Explore the map</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void loadNearby(region)}
+              hitSlop={8}
+            >
+              <Text style={styles.seeAll}>Refresh</Text>
+            </Pressable>
+          </Row>
+
+          {/* Nearby professionals — Bolt's "nearby drivers" list */}
+          <Row justify="space-between">
             <Text style={styles.sectionHeading}>
               {providers.length
                 ? `${providers.length} ${providers.length === 1 ? 'professional' : 'professionals'} nearby`
-                : 'Nearby professionals'}
+                : 'Services on this map'}
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -397,7 +434,7 @@ export default function HomeScreen() {
           {loading ? (
             <Row gap={spacing.sm} style={{ paddingVertical: spacing.lg }}>
               <ActivityIndicator color={palette.brand} size="small" />
-              <Text style={[type.small, { color: palette.muted }]}>Updating this area…</Text>
+              <Text style={[type.small, { color: palette.muted }]}>Updating this area</Text>
             </Row>
           ) : services.length ? (
             <View style={{ gap: spacing.sm }}>
@@ -418,21 +455,23 @@ export default function HomeScreen() {
                           {name}
                         </Text>
                         {service.provider.is_verified ? (
-                          <Icon name="shield" size={13} color={palette.brand} weight={2.2} />
+                          <Text style={styles.verified} accessibilityLabel="Verified provider">
+                            ✓
+                          </Text>
                         ) : null}
                       </Row>
                       <Text numberOfLines={1} style={styles.providerMeta}>
                         {service.name}
                         {service.provider.distance_km != null
-                          ? ` · ${service.provider.distance_km.toFixed(1)} km`
+                          ? ` · ${service.provider.distance_km.toFixed(1)} km away`
                           : ''}
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end', gap: 3 }}>
                       <Text style={styles.providerPrice}>
                         {service.price_type === 'quote'
-                          ? 'Quote'
-                          : `₦${Number(service.price_from ?? 0).toLocaleString('en-NG')}`}
+                          ? 'Get a quote'
+                          : `From ₦${Number(service.price_from ?? 0).toLocaleString('en-NG')}`}
                       </Text>
                       <Rating
                         value={service.provider.rating}
@@ -446,9 +485,9 @@ export default function HomeScreen() {
             </View>
           ) : !error ? (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>No professionals in this area yet</Text>
+              <Text style={styles.emptyTitle}>The neighbourhood is getting started</Text>
               <Text style={styles.emptyBody}>
-                Move the map or try another neighbourhood — new Neybors appear as they join.
+                There aren’t any listed services nearby just yet. Explore categories or check again soon.
               </Text>
               <Button
                 title="Browse all services"
@@ -486,11 +525,28 @@ export default function HomeScreen() {
                   <Text numberOfLines={1} style={styles.providerMeta}>
                     {selectedService.name} · {selectedService.category.name}
                   </Text>
+                  {selectedService.provider.is_available !== undefined ? (
+                    <Text
+                      accessibilityLabel={
+                        selectedService.provider.is_available
+                          ? 'Provider available'
+                          : 'Provider currently unavailable'
+                      }
+                      style={[
+                        styles.availability,
+                        selectedService.provider.is_available
+                          ? styles.availabilityOn
+                          : styles.availabilityOff,
+                      ]}
+                    >
+                      {selectedService.provider.is_available ? 'Available' : 'Unavailable'}
+                    </Text>
+                  ) : null}
                 </View>
               </Row>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close preview"
+                accessibilityLabel="Close provider preview"
                 onPress={() => setSelectedService(null)}
                 hitSlop={10}
               >
@@ -510,7 +566,7 @@ export default function HomeScreen() {
                 }
               />
               <Button
-                title="Book"
+                title="View service"
                 size="md"
                 style={{ flex: 1 }}
                 onPress={() =>
@@ -554,13 +610,27 @@ const styles = StyleSheet.create({
     height: 40,
     ...shadow.control,
   },
+  locationCopy: { flex: 1, gap: 1 },
+  locationCaption: {
+    ...type.overline,
+    color: palette.muted,
+  },
   locationPillText: {
-    flex: 1,
     ...type.smallStrong,
     color: palette.ink,
   },
 
   mapControls: { position: 'absolute', right: spacing.lg },
+  recenterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: palette.white,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    height: 40,
+    ...shadow.control,
+  },
+  recenterText: { ...type.smallStrong, color: palette.ink },
 
   marker: {
     width: 38,
@@ -598,12 +668,16 @@ const styles = StyleSheet.create({
   },
   searchPlaceholder: { flex: 1, ...type.bodyStrong, color: palette.faint },
   searchGo: {
-    width: 40,
     height: 40,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.sm,
     backgroundColor: palette.ink,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  searchGoText: {
+    ...type.overline,
+    color: palette.white,
   },
 
   chipRail: { gap: spacing.sm, paddingRight: spacing.lg },
@@ -620,6 +694,7 @@ const styles = StyleSheet.create({
     borderBottomColor: palette.line,
   },
   providerName: { ...type.bodyStrong, color: palette.ink, flexShrink: 1 },
+  verified: { ...type.caption, color: palette.brand },
   providerMeta: { ...type.small, color: palette.muted },
   providerPrice: { ...type.smallStrong, color: palette.ink },
 
@@ -633,6 +708,44 @@ const styles = StyleSheet.create({
   emptyBody: { ...type.small, color: palette.muted },
 
   previewWrap: { position: 'absolute', left: spacing.lg, right: spacing.lg },
+
+  mapHint: {
+    position: 'absolute',
+    alignSelf: 'center',
+    backgroundColor: palette.white,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm - 1,
+    ...shadow.control,
+  },
+  mapHintText: { ...type.caption, color: palette.ink },
+  mapEmpty: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xxxl,
+    paddingBottom: 180,
+  },
+  mapEmptyTitle: {
+    ...type.bodyStrong,
+    color: palette.ink,
+    textAlign: 'center',
+  },
+  mapEmptyBody: {
+    ...type.small,
+    color: palette.muted,
+    textAlign: 'center',
+    marginTop: spacing.xs,
+  },
+  availability: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    ...type.caption,
+  },
+  availabilityOn: { backgroundColor: palette.successSoft, color: palette.success },
+  availabilityOff: { backgroundColor: palette.surfaceAlt, color: palette.muted },
   previewCard: {
     backgroundColor: palette.white,
     borderRadius: radius.lg,
