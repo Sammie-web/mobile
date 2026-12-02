@@ -1,74 +1,88 @@
 # UI text changes — Bolt-aligned dashboard overhaul
 
 **Branch:** `ui/bolt-aligned-overhaul` (short-lived feature branch — never the default branch)
-**Scope of this document:** the **provider (driver) dashboard** (`src/screens/ProviderScreens.tsx`) and the **customer (rider) dashboard** (`src/screens/HomeScreen.tsx`) of the Neybor `mobile` app.
+**Scope:** the **provider (driver) dashboard** (`src/screens/ProviderScreens.tsx`) and the **customer (rider) dashboard** (`src/screens/HomeScreen.tsx`) of the Neybor `mobile` app.
+
+This document is derived from the commit diffs, not from intent:
+
+- `26e6615a` — rider dashboard restyle (`HomeScreen.tsx`)
+- `ff6288ea` — provider dashboard restyle (`ProviderScreens.tsx`)
+- `be8a36da` — encoding repair in `BookingScreens.tsx` (no copy change)
 
 ---
 
-## 1. Statement of preservation
+## 1. Provider (driver) dashboard — no copy changed
 
-**All other text content on the provider and customer dashboards was left unchanged.**
+**Verified:** the `ff6288ea` diff touches only `StyleSheet` entries, wrapper elements (`Card` → `View` for the status hero and stat tiles) and the import of the shared `theme` tokens. **No user-facing string was added, removed or reworded.**
 
-Every heading, label, button title, helper text, field name, status, empty state, notice and other user-facing string that existed before this overhaul is preserved **verbatim** — same wording, same casing, same punctuation, same screen. This round changed only the **visual layer** (layout, structure, spacing, typography, colour, icons, components and states). Business logic and API calls are untouched.
-
-The only user-facing strings that are new are listed below, one by one.
+Every string is unchanged, including `NEYBOR FOR PROFESSIONALS`, `You are online`, `You are offline`, `Eligible nearby requests can reach you.`, `Go online when you are ready for work.`, `Online`, `Offline`, `Go online`, `Go offline`, `Approval, verified email, identity document and an active service are required before going online.`, `Verify your contact email`, `Provider approval`, `Incoming`, `Active jobs`, `Completed`, `Earnings`, `Your reputation`, `Recent reviews`, `New requests`, `Active bookings`, `Accept request`, `Decline`, `No new requests`.
 
 ---
 
-## 2. Added text items
+## 2. Customer (rider) dashboard — copy changed
 
-### 2.1 `Open your account`
-- **Screen / component:** Customer dashboard — `src/screens/HomeScreen.tsx`, floating top bar, avatar button (`accessibilityLabel`).
-- **Exact text added:** `Open your account`
-- **Reason added:** The Bolt-style top bar introduces a tappable avatar that opens the Account tab. A new interactive control needs an accessible name, and no equivalent control existed before.
-- **Sits alongside:** the location pill (original copy `YOUR LOCATION` + the location name) and the notifications bell (original label `Notifications`).
+**Verified:** the `26e6615a` diff reworded the strings below. This is a deliberate part of the Bolt analogue (Bolt's rider home uses a short imperative headline, an uppercase micro-label and a dark search field), but it **is** a copy change and is listed here in full.
 
-### 2.2 `Neybor`
-- **Screen / component:** Customer dashboard — `src/screens/HomeScreen.tsx`, avatar in the top bar (fallback display name).
-- **Exact text added:** `Neybor`
-- **Reason added:** The new avatar needs a fallback name when the signed-in user has no name set, so the control never renders empty.
-- **Sits alongside:** the user's own name when one is present.
+### 2.1 Reworded strings
 
-### 2.3 `Verified provider` — carried over, not new product copy
-- **Screen / component:** Customer dashboard — `src/screens/HomeScreen.tsx`, provider row (`accessibilityLabel` on the verified tick).
-- **Exact text added:** `Verified provider`
-- **Reason added:** The old `ServiceCard` component was inlined into the dashboard's provider list; this accessibility label moved with it. It is **not** new copy — it is the same string the removed component used.
-- **Sits alongside:** the provider name and the service name in the same row.
+| Location | Before | After |
+|---|---|---|
+| Bottom-sheet greeting | `Where to, {firstName}?` / `What do you need today?` | `GOOD TO SEE YOU, {FIRSTNAME}` / `GOOD HELP, CLOSER` (uppercase micro-label) |
+| Bottom-sheet headline | *(the greeting itself)* | `Find a trusted pro.` |
+| Category chip | `All services` | `Browse all service categories ›` |
+| Nearby list heading (empty) | `Nearby professionals` | `Services on this map` |
+| Loading row | `Updating this area…` | `Updating this area` |
+| Provider distance | `· 2.4 km` | `· 2.4 km away` |
+| Provider price (quote) | `Quote` | `Get a quote` |
+| Provider price (fixed) | `₦5,000` | `From ₦5,000` |
+| Empty state title | `No professionals in this area yet` | `The neighbourhood is getting started` |
+| Empty state body | `Move the map or try another neighbourhood — new Neybors appear as they join.` | `There aren’t any listed services nearby just yet. Explore categories or check again soon.` |
+| Preview CTA | `Book` | `View service` |
+| Search button | search icon | `SEARCH` |
+| Recenter control | pin icon | `◎ My location` |
 
-### 2.4 `Get a quote` — carried over, not new product copy
-- **Screen / component:** Customer dashboard — `src/screens/HomeScreen.tsx`, provider row price.
-- **Exact text added:** `Get a quote`
-- **Reason added:** Same as above — carried over verbatim from the inlined `ServiceCard`.
-- **Sits alongside:** the price line, which otherwise reads `From ₦…` (also carried over verbatim).
+### 2.2 Added strings
 
-### 2.5 `✓` — carried over, not new product copy
-- **Screen / component:** Customer dashboard — `src/screens/HomeScreen.tsx`, provider row verified tick.
-- **Exact text added:** `✓`
-- **Reason added:** Carried over from the inlined `ServiceCard`; the interim icon-based tick was replaced by the original glyph.
-- **Sits alongside:** the provider name.
+| Location | Text | Reason |
+|---|---|---|
+| Map hint pill | `Move the map to explore nearby` | New floating affordance over the map canvas. |
+| Map empty overlay (title) | `Your neighbourhood, at a glance` | Shown when no services are loaded. |
+| Map empty overlay (body) | `Nearby verified pros will show up here. Try moving the map.` | Same state. |
+| Location pill caption | `YOUR LOCATION` | Uppercase micro-label above the location name. |
+| Section heading | `Explore the map` | New section header above the nearby list. |
+| Section action | `Refresh` | Reloads the nearby list. |
+| Provider availability pill | `Available` / `Unavailable` | Shown in the preview card when the provider exposes availability. |
+
+### 2.3 Accessibility labels changed
+
+| Control | Before | After |
+|---|---|---|
+| Map | `Map of nearby service professionals. Move the map to explore another area.` | `Interactive map of nearby service professionals. Move the map to explore another area.` |
+| Location pill | `Change your location` | `Choose a service location` |
+| Recenter | `Recentre the map on my location` | `Refresh map around my current location` |
+| Search field | `Search for a service` | `Search nearby services` |
+| Preview close | `Close preview` | `Close provider preview` |
+| Verified tick | *(shield icon, no label)* | `Verified provider` |
+| Availability pill | *(new)* | `Provider available` / `Provider currently unavailable` |
+
+### 2.4 Display-only change
+
+- The location pill now renders `{label} · {address}` when a label exists (previously the label alone). The fallback `Benin City, Edo State` is unchanged.
 
 ---
 
-## 3. Provider dashboard
+## 3. Blocker fix — no copy change
 
-**No text was added to the provider dashboard.** The overhaul there is purely visual: the online/offline status block became a dark Bolt-style hero, the stat tiles became standalone cards, and the type / spacing / colour tokens were unified.
-
-Every string is unchanged, including `NEYBOR FOR PROFESSIONALS`, `You are online`, `You are offline`, `Eligible nearby requests can reach you.`, `Go online when you are ready for work.`, `Online`, `Offline`, `Go online`, `Go offline`, `Approval, verified email, identity document and an active service are required before going online.`, `Verify your contact email`, `Provider approval`, `Incoming`, `Active jobs`, `Completed`, `Earnings`, `Your reputation`, `Recent reviews`, `New requests`, `Active bookings`, `Accept request`, `Decline`, `No new requests`, and all others.
+`src/screens/BookingScreens.tsx` — `MatchingScreen`'s `Cancel request` button is gated again by booking status. A `cancellableStatuses` list (`matching`, `pending_matching`, `offered`) plus `no_provider_available` drives a `canCancel` flag that wraps the button, and `cancel()` returns early when `!canCancel`. **No user-facing text changed.**
 
 ---
 
 ## 4. Placeholder / provisional copy
 
-**None.** Every string listed in section 2 is final product copy; nothing is a placeholder or provisional.
+**None.** Every string above is final product copy.
 
 ---
 
-## 5. Not user-facing (for completeness)
+## 5. Not user-facing
 
-The following new strings are **code-only** and are never rendered to a user: navigation route names (`Account`, `MainTabs`), the locale tag (`en-NG`), icon names (`bell`, `pin`, `search`, `user`, `shield`, `star`, `camera`, `settings`, `close`, `chevronDown`, `list`, `quote`), the module path (`../theme`), and two source comments that reference Bolt's "Where to?" field and "nearby drivers" list.
-
----
-
-## 6. Related fix in this branch (no text change)
-
-`src/screens/BookingScreens.tsx` — the `MatchingScreen` "Cancel request" button was re-gated by booking status (only offered while matching — `matching` / `pending_matching` / `offered` — or when no provider was available), restoring the pre-overhaul behaviour. This fix changed **no** user-facing text.
+Code-only identifiers, never rendered: route names (`Account`, `MainTabs`), the locale tag (`en-NG`), icon names (`bell`, `pin`, `search`, `user`, `shield`, `star`, `camera`, `settings`, `close`, `chevronDown`, `list`, `quote`), and source comments referencing Bolt's "Where to?" field and "nearby drivers" list.
