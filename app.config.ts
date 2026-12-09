@@ -8,10 +8,12 @@ const config: ExpoConfig = {
   orientation: 'default',
   userInterfaceStyle: 'light',
   ios: {
+    bundleIdentifier: 'com.sammieweb.neybor',
     supportsTablet: true,
     infoPlist: {
       NSLocationWhenInUseUsageDescription:
         'Neybor uses your location to find nearby professionals and set service addresses.',
+        "ITSAppUsesNonExemptEncryption": false
     },
   },
   android: {
