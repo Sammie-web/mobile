@@ -9,6 +9,7 @@ export type RootStackParamList = {
   VerifyAccount: undefined;
   MainTabs: NavigatorScreenParams<CustomerTabParamList> | undefined;
   ProviderTabs: NavigatorScreenParams<ProviderTabParamList> | undefined;
+  ProviderApplication: undefined;
   Search: { query?: string } | undefined;
   Categories: undefined;
   Category: { categoryId: number; title: string };
@@ -149,6 +150,8 @@ export type ProviderSummary = {
   review_count?: number;
   is_verified: boolean;
   is_available?: boolean;
+  /** Present on booking payloads so the customer can call the professional. */
+  phone?: string | null;
   distance_km?: number | null;
   location_name?: string | null;
   latitude?: number | null;

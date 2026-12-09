@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  Linking,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import {
-  useFocusEffect,
-  useNavigation,
-  useRoute,
-} from '@react-navigation/native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import * as Location from 'expo-location';
@@ -21,21 +10,30 @@ import {
   type CameraRef,
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, serializeApiError } from '../api';
 import {
+  AddressRow,
   Avatar,
+  BottomSheet,
   Button,
   Card,
-  colors,
+  Chip,
   Divider,
   EmptyState,
   Heading,
+  Icon,
+  IconButton,
   InlineNotice,
   Label,
+  MapCenterPin,
   Pill,
+  RadarPulse,
   Rating,
+  Row,
   Screen,
   SectionTitle,
+  SegmentedControl,
   TextField,
 } from '../components/ui';
 import { useApp } from '../context';
@@ -52,6 +50,7 @@ import {
   OPEN_MAP_STYLE,
   type MapRegion,
 } from '../mapUtils';
+import { palette, radius, shadow, spacing, type } from '../theme';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
@@ -90,12 +89,27 @@ const activeStatuses: BookingStatus[] = [
   'no_provider_available',
 ];
 
+// Statuses in which the rider may still cancel a request that is being matched.
+const cancellableStatuses: BookingStatus[] = ['matching', 'pending_matching', 'offered'];
+
+const statusTone = (status: BookingStatus): 'brand' | 'neutral' | 'warning' | 'danger' =>
+  status === 'cancelled'
+    ? 'danger'
+    : status === 'completed'
+      ? 'brand'
+      : status === 'no_provider_available'
+        ? 'warning'
+        : 'neutral';
+
+/* ================================================================== *
+ * Booking history — Bolt "Your rides" list
+ * ================================================================== */
 export function BookingHistoryScreen() {
   const navigation = useNavigation<Navigation>();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [showPast, setShowPast] = useState(false);
+  const [tab, setTab] = useState<'active' | 'past'>('active');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -115,37 +129,40 @@ export function BookingHistoryScreen() {
   const filtered = useMemo(
     () =>
       bookings.filter((booking) =>
-        showPast
+        tab === 'past'
           ? !activeStatuses.includes(booking.status)
           : activeStatuses.includes(booking.status),
       ),
-    [bookings, showPast],
+    [bookings, tab],
   );
 
   return (
     <Screen>
-      <View style={styles.bookingHeader}>
-        <Heading subtitle="See what’s happening and pick up where you left off.">
-          Your bookings
-        </Heading>
-        <Pressable
-          accessibilityRole="button"
+      <Row justify="space-between">
+        <Heading subtitle="Everything you have booked, in one place.">Your bookings</Heading>
+        <IconButton
+          name="clock"
           accessibilityLabel="Reload bookings"
           onPress={() => void load()}
-          style={styles.refreshButton}
-        >
-          <Text style={styles.refreshText}>↻</Text>
-        </Pressable>
-      </View>
-      <View style={styles.segmentRow}>
-        <Segment title="Active" selected={!showPast} onPress={() => setShowPast(false)} />
-        <Segment title="Past" selected={showPast} onPress={() => setShowPast(true)} />
-      </View>
+          size={40}
+        />
+      </Row>
+
+      <SegmentedControl
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'active', label: 'Active' },
+          { value: 'past', label: 'Past' },
+        ]}
+      />
+
       {error ? <InlineNotice kind="error" message={error} /> : null}
+
       {loading ? (
         <Text style={styles.stateText}>Loading your bookings…</Text>
       ) : filtered.length ? (
-        <View style={styles.bookingList}>
+        <View style={{ gap: spacing.md }}>
           {filtered.map((booking) => (
             <BookingCard
               key={booking.id}
@@ -156,19 +173,17 @@ export function BookingHistoryScreen() {
         </View>
       ) : !error ? (
         <EmptyState
-          icon={showPast ? '✓' : '⌖'}
-          title={showPast ? 'No past bookings' : 'Nothing booked yet'}
+          icon={tab === 'past' ? 'check' : 'route'}
+          title={tab === 'past' ? 'No past bookings' : 'Nothing booked yet'}
           body={
-            showPast
+            tab === 'past'
               ? 'Completed and cancelled services will appear here.'
               : 'When you request a service, you can follow it here.'
           }
           action={
             <Button
               title="Find a professional"
-              onPress={() =>
-                navigation.navigate('MainTabs', { screen: 'Discover' })
-              }
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Discover' })}
             />
           }
         />
@@ -179,6 +194,9 @@ export function BookingHistoryScreen() {
   );
 }
 
+/* ================================================================== *
+ * Request flow — Bolt "Choose a ride" with fare estimate
+ * ================================================================== */
 export function CreateRequestScreen() {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<RootStackParamList, 'Request'>>();
@@ -290,81 +308,107 @@ export function CreateRequestScreen() {
   }
 
   if (loading) {
-    return <Screen><Text style={styles.stateText}>Preparing your request…</Text></Screen>;
+    return (
+      <Screen>
+        <Text style={styles.stateText}>Preparing your request…</Text>
+      </Screen>
+    );
   }
+
+  const fareLabel = service
+    ? service.price_type === 'quote'
+      ? 'Quote on request'
+      : `₦${Number(service.price_from ?? 0).toLocaleString('en-NG')}`
+    : '—';
 
   return (
     <Screen>
-      <Heading subtitle="Share a few details. We’ll take it from here.">
+      <Heading subtitle="Confirm the details and we will find your Neybor.">
         Request this service
       </Heading>
-      {service ? (
-        <Card>
-          <Label>YOUR SERVICE</Label>
-          <Text style={styles.cardTitle}>{service.name}</Text>
-          <Text style={styles.cardSub}>
-            {service.provider.business_name ?? service.provider.name}
-          </Text>
-          <Text style={styles.priceText}>
-            {service.price_type === 'quote'
-              ? 'Provider will share a quote'
-              : `From ₦${Number(service.price_from ?? 0).toLocaleString('en-NG')}`}
-          </Text>
-        </Card>
-      ) : null}
 
-      <View style={styles.formSection}>
-        <SectionTitle title="Where should they meet you?" />
-        {savedLocations.map((saved) => (
-          <Pressable
-            accessibilityRole="radio"
-            accessibilityState={{ checked: location?.id === saved.id }}
-            key={saved.id}
-            onPress={() => setLocation(saved)}
-            style={[
-              styles.locationOption,
-              location?.id === saved.id && styles.locationOptionSelected,
-            ]}
-          >
-            <Text style={styles.locationOptionIcon}>⌖</Text>
-            <View style={styles.locationOptionCopy}>
-              <Text style={styles.locationOptionLabel}>{saved.label}</Text>
-              <Text style={styles.locationOptionAddress}>{saved.address}</Text>
-            </View>
-            <Text style={styles.radio}>
-              {location?.id === saved.id ? '●' : '○'}
-            </Text>
-          </Pressable>
-        ))}
-        {location && !savedLocations.some((item) => item.id === location.id) ? (
-          <Card>
-            <Text style={styles.locationOptionLabel}>{location.label}</Text>
-            <Text style={styles.locationOptionAddress}>{location.address}</Text>
-          </Card>
-        ) : null}
-        <Button
-          title={location ? 'Change location' : 'Choose a location'}
-          variant="secondary"
+      {/* Route card — Bolt's pickup/dropoff block */}
+      <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
+        <AddressRow
+          label="PICKUP"
+          value={location?.address ?? 'Choose where they should meet you'}
           onPress={() => navigation.navigate('LocationPicker', { returnToRequest: true })}
         />
-      </View>
-
-      <View style={styles.formSection}>
-        <SectionTitle title="When do you need help?" />
-        <Segment
-          title="As soon as possible"
-          selected={schedule === 'asap'}
-          onPress={() => setSchedule('asap')}
+        <Divider inset={26} />
+        <AddressRow
+          label="SERVICE"
+          value={
+            service
+              ? `${service.name} · ${service.provider.business_name ?? service.provider.name}`
+              : 'Loading service'
+          }
+          tone="end"
         />
-        <Segment
-          title="Tomorrow · 9:00 AM"
-          selected={schedule === 'tomorrow'}
-          onPress={() => setSchedule('tomorrow')}
+      </Card>
+
+      {/* Saved places */}
+      {savedLocations.length ? (
+        <View style={{ gap: spacing.sm }}>
+          <Label>SAVED PLACES</Label>
+          <View style={styles.chipWrap}>
+            {savedLocations.map((saved) => (
+              <Chip
+                key={saved.id}
+                label={saved.label}
+                selected={location?.id === saved.id}
+                onPress={() => setLocation(saved)}
+                icon="pin"
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {/* Service selection card — Bolt's ride options */}
+      {service ? (
+        <View style={{ gap: spacing.sm }}>
+          <Label>YOUR SERVICE</Label>
+          <View style={styles.optionCard}>
+            <View style={styles.optionIcon}>
+              <Icon name="user" size={20} color={palette.brandInk} weight={2.2} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.optionTitle}>{service.name}</Text>
+              <Text style={styles.optionMeta}>
+                {service.provider.business_name ?? service.provider.name}
+                {service.provider.is_verified ? ' · Verified' : ''}
+              </Text>
+              <Rating
+                value={service.provider.rating}
+                count={service.provider.review_count}
+                compact
+              />
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 2 }}>
+              <Text style={styles.optionPrice}>{fareLabel}</Text>
+              <Text style={styles.optionPriceNote}>
+                {service.price_type === 'quote' ? 'estimate' : 'from'}
+              </Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {/* When */}
+      <View style={{ gap: spacing.sm }}>
+        <Label>WHEN</Label>
+        <SegmentedControl
+          value={schedule}
+          onChange={setSchedule}
+          options={[
+            { value: 'asap', label: 'As soon as possible' },
+            { value: 'tomorrow', label: 'Tomorrow · 9:00' },
+          ]}
         />
       </View>
 
       <TextField
-        label="Anything else the professional should know? (optional)"
+        label="Notes for the professional (optional)"
         value={notes}
         onChangeText={setNotes}
         placeholder="Add helpful details about the job"
@@ -373,9 +417,11 @@ export function CreateRequestScreen() {
         style={styles.notes}
         maxLength={1000}
       />
+
       {error ? <InlineNotice kind="error" message={error} /> : null}
+
       <Button
-        title="Find a professional"
+        title={submitting ? 'Sending request…' : 'Find a professional'}
         loading={submitting}
         onPress={() => void submit()}
       />
@@ -384,21 +430,19 @@ export function CreateRequestScreen() {
   );
 }
 
+/* ================================================================== *
+ * Location picker — Bolt "move the map" address selection
+ * ================================================================== */
 export function LocationPickerScreen() {
   const navigation = useNavigation<Navigation>();
+  const insets = useSafeAreaInsets();
   const { user, location, setLocation: setGlobalLocation } = useApp();
   const [region, setRegion] = useState<MapRegion>(() =>
     location
-      ? {
-          ...BENIN,
-          latitude: location.latitude,
-          longitude: location.longitude,
-        }
+      ? { ...BENIN, latitude: location.latitude, longitude: location.longitude }
       : BENIN,
   );
-  const [address, setAddress] = useState(
-    location?.address ?? 'Benin City, Edo State',
-  );
+  const [address, setAddress] = useState(location?.address ?? 'Benin City, Edo State');
   const [label, setLabel] = useState(location?.label ?? 'Home');
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -435,9 +479,7 @@ export function LocationPickerScreen() {
       });
       if (place) {
         setAddress(
-          [place.street, place.district, place.city, place.region]
-            .filter(Boolean)
-            .join(', '),
+          [place.street, place.district, place.city, place.region].filter(Boolean).join(', '),
         );
       }
     } catch (locationError) {
@@ -453,9 +495,7 @@ export function LocationPickerScreen() {
       const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
       if (place) {
         setAddress(
-          [place.street, place.district, place.city, place.region]
-            .filter(Boolean)
-            .join(', '),
+          [place.street, place.district, place.city, place.region].filter(Boolean).join(', '),
         );
       }
     } catch {
@@ -502,73 +542,94 @@ export function LocationPickerScreen() {
   };
 
   return (
-    <Screen style={styles.locationScreen}>
-      <Heading subtitle="Choose where you’d like your service.">
-        Set your location
-      </Heading>
-      <View style={styles.locationMapWrap}>
-        <Map
-          accessibilityLabel="Choose service address on map"
-          mapStyle={OPEN_MAP_STYLE}
-          onRegionDidChange={(event) => onMapRegionChange(event.nativeEvent)}
-          onPress={(event) => {
-            const [longitude, latitude] = event.nativeEvent.lngLat;
-            cameraRef.current?.easeTo({
-              center: [longitude, latitude],
-              zoom: mapRegionToZoom(region),
-              duration: 250,
-            });
-            void updateAddressFromMap(latitude, longitude);
+    <View style={styles.mapRoot}>
+      <Map
+        accessibilityLabel="Choose service address on map"
+        mapStyle={OPEN_MAP_STYLE}
+        onRegionDidChange={(event) => onMapRegionChange(event.nativeEvent)}
+        onPress={(event) => {
+          const [longitude, latitude] = event.nativeEvent.lngLat;
+          cameraRef.current?.easeTo({
+            center: [longitude, latitude],
+            zoom: mapRegionToZoom(region),
+            duration: 250,
+          });
+          void updateAddressFromMap(latitude, longitude);
+        }}
+        style={StyleSheet.absoluteFill}
+      >
+        <Camera
+          ref={cameraRef}
+          initialViewState={{
+            center: [region.longitude, region.latitude],
+            zoom: mapRegionToZoom(region),
           }}
-          style={styles.locationMap}
-        >
-          <Camera
-            ref={cameraRef}
-            initialViewState={{
-              center: [region.longitude, region.latitude],
-              zoom: mapRegionToZoom(region),
-            }}
-          />
-        </Map>
-        <View pointerEvents="none" style={styles.locationMapPinContainer}>
-          <View style={styles.locationMapPin} />
-        </View>
-        <View style={styles.mapHint}>
-          <Text style={styles.mapHintText}>Move the pin to your service address</Text>
-        </View>
-      </View>
-      <Button
-        title={loadingLocation ? 'Finding you…' : 'Use my current location'}
-        variant="secondary"
-        loading={loadingLocation}
-        onPress={() => void locateMe()}
-      />
-      <TextField
-        label="Address"
-        value={address}
-        onChangeText={setAddress}
-        placeholder="Street, area, city"
-        multiline
-      />
-      {user ? (
-        <TextField
-          label="Save this place as"
-          value={label}
-          onChangeText={setLabel}
-          placeholder="Home, Work, etc."
         />
-      ) : null}
-      {error ? <InlineNotice kind="error" message={error} /> : null}
-      {message ? <InlineNotice kind="success" message={message} /> : null}
-      <Button
-        title={user ? 'Save location' : 'Use this location'}
-        loading={saving}
-        onPress={() => void save()}
-      />
-    </Screen>
+      </Map>
+
+      <View style={[styles.mapTopBar, { paddingTop: insets.top + spacing.sm }]}>
+        <IconButton
+          name="close"
+          accessibilityLabel="Close location picker"
+          onPress={() => navigation.goBack()}
+          size={40}
+        />
+        <View style={styles.mapTopTitle}>
+          <Text style={styles.mapTopTitleText}>Set your location</Text>
+        </View>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <View style={styles.centerPinLayer} pointerEvents="none">
+        <MapCenterPin label={address ? address.split(',')[0] : undefined} />
+      </View>
+
+      <View style={[styles.mapControls, { bottom: 300 + insets.bottom }]}>
+        <IconButton
+          name="pin"
+          accessibilityLabel="Use my current location"
+          onPress={() => void locateMe()}
+          size={44}
+        />
+      </View>
+
+      <BottomSheet peek={300} expandedHeight={420}>
+        <View style={{ gap: spacing.md }}>
+          <Text style={styles.sheetTitle}>Confirm your address</Text>
+          <Text style={styles.sheetSub}>
+            Move the map to place the pin exactly where the professional should meet you.
+          </Text>
+          <TextField
+            label="Address"
+            value={address}
+            onChangeText={setAddress}
+            placeholder="Street, area, city"
+            multiline
+          />
+          {user ? (
+            <TextField
+              label="Save this place as"
+              value={label}
+              onChangeText={setLabel}
+              placeholder="Home, Work, etc."
+            />
+          ) : null}
+          {error ? <InlineNotice kind="error" message={error} /> : null}
+          {message ? <InlineNotice kind="success" message={message} /> : null}
+          <Button
+            title={loadingLocation ? 'Finding you…' : user ? 'Save location' : 'Use this location'}
+            loading={saving || loadingLocation}
+            onPress={() => void save()}
+          />
+        </View>
+      </BottomSheet>
+    </View>
   );
 }
 
+/* ================================================================== *
+ * Matching — Bolt "finding your driver" radar
+ * ================================================================== */
 export function MatchingScreen() {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<RootStackParamList, 'Matching'>>();
@@ -576,6 +637,14 @@ export function MatchingScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+
+  const noProviderAvailable = booking?.status === 'no_provider_available';
+  const waitingForOffer = booking?.matching?.stage === 'awaiting_provider';
+  // Cancellation is only offered while the request is still being matched, or
+  // when no provider was available. Once a professional is matched the rider
+  // must go through the booking detail screen instead.
+  const canCancel =
+    noProviderAvailable || (booking ? cancellableStatuses.includes(booking.status) : false);
 
   const refresh = useCallback(async () => {
     try {
@@ -620,6 +689,7 @@ export function MatchingScreen() {
   };
 
   const cancel = async () => {
+    if (!canCancel) return;
     setActionLoading(true);
     setError('');
     try {
@@ -634,157 +704,104 @@ export function MatchingScreen() {
     }
   };
 
-  const noProviderAvailable = booking?.status === 'no_provider_available';
-  const waitingForOffer = booking?.matching?.stage === 'awaiting_provider';
-
   return (
-    <Screen style={styles.matchingScreen}>
-      <View style={styles.matchingIcon}>
-        <Text style={styles.matchingGlyph}>{noProviderAvailable ? '!' : '⌖'}</Text>
-      </View>
-      <Label>{noProviderAvailable ? 'MATCHING UPDATE' : 'REQUEST SENT'}</Label>
-      <Heading
-        subtitle={
-          noProviderAvailable
-            ? 'No eligible, available professionals could take this request right now.'
-            : 'We’re contacting available professionals who offer this service and cover your location.'
-        }
-      >
-        {noProviderAvailable ? 'No providers available' : 'Finding your Neybor'}
-      </Heading>
-      {booking ? (
-        <Card>
-          <Label>REQUEST DETAILS</Label>
-          <Text style={styles.cardTitle}>{booking.service.name}</Text>
-          <Text style={styles.cardSub}>
-            {booking.service.price_type === 'quote'
-              ? 'Pricing: request a quote'
-              : `Pricing: from ₦${Number(booking.service.price_from ?? 0).toLocaleString('en-NG')}`}
-          </Text>
-          <Text style={styles.cardSub}>Service location: {booking.requested_address}</Text>
-          <Text style={styles.cardSub}>
-            {booking.scheduled_at
-              ? `Requested for ${new Date(booking.scheduled_at).toLocaleString()}`
-              : 'Requested as soon as possible'}
-          </Text>
-          {booking.notes ? (
-            <Text style={styles.cardSub}>Your note: {booking.notes}</Text>
-          ) : null}
-          <Text style={styles.cardSub}>
-            Matching attempt {booking.matching?.attempt ?? 1}
-            {booking.matching?.offers_sent
-              ? ` · ${booking.matching.offers_sent} professional${booking.matching.offers_sent === 1 ? '' : 's'} contacted`
-              : ''}
-          </Text>
-        </Card>
-      ) : null}
-      {!noProviderAvailable ? (
-        <View accessibilityLiveRegion="polite" style={styles.matchProgress}>
-          <MatchingStep
-            complete={waitingForOffer}
-            active={booking?.matching?.stage === 'searching'}
-            title="Checking service and location"
-            detail="Finding verified professionals who offer this service and cover your area."
-          />
-          <MatchingStep
-            complete={Boolean(booking?.provider)}
-            active={waitingForOffer}
-            title="Contacting available professionals"
-            detail={
-              waitingForOffer
-                ? `A professional has ${booking?.matching?.offer_expires_at ? `until ${new Date(booking.matching.offer_expires_at).toLocaleTimeString()}` : 'a short time'} to respond.`
-                : 'We’ll contact eligible professionals one at a time.'
-            }
-          />
-          <MatchingStep
-            complete={booking?.status === 'matched' && Boolean(booking.provider)}
-            active={false}
-            title="Confirming your Neybor"
-            detail="Your match is confirmed only after a professional accepts."
-          />
-        </View>
-      ) : null}
-      {error ? <InlineNotice kind="error" message={error} /> : null}
-      <Text style={styles.stateText}>
-        {loading
-          ? 'Loading your request…'
-          : noProviderAvailable
-            ? 'Your request is saved. You can try matching again or cancel it.'
+    <View style={styles.matchRoot}>
+      <View style={styles.matchCanvas}>
+        <RadarPulse size={260} />
+        <Text style={styles.matchHeadline}>
+          {noProviderAvailable ? 'No one available right now' : 'Finding your Neybor'}
+        </Text>
+        <Text style={styles.matchSub}>
+          {noProviderAvailable
+            ? 'No eligible professional could take this request. Try again or cancel.'
             : waitingForOffer
-              ? 'Waiting for the professional to respond. If they decline or time out, we’ll contact the next eligible person.'
-              : 'Your request is being matched using service, availability and coverage.'}
-      </Text>
-      {noProviderAvailable ? (
-        <Button
-          title="Try matching again"
-          loading={actionLoading}
-          onPress={() => void retry()}
-        />
-      ) : (
-        <Button
-          title="View booking details"
-          variant="secondary"
-          onPress={() => navigation.replace('Booking', { bookingId: route.params.bookingId })}
-        />
-      )}
-      {!noProviderAvailable && ['matching', 'pending_matching', 'offered'].includes(booking?.status ?? '') ? (
-        <Button
-          title="Cancel request"
-          variant="danger"
-          loading={actionLoading}
-          onPress={() => void cancel()}
-        />
-      ) : null}
-      {noProviderAvailable ? (
-        <Button
-          title="Cancel request"
-          variant="danger"
-          loading={actionLoading}
-          onPress={() => void cancel()}
-        />
-      ) : null}
-      <Button
-        title="Go to home"
-        variant="text"
-        onPress={() => navigation.navigate('MainTabs', { screen: 'Discover' })}
-      />
-    </Screen>
-  );
-}
-
-function MatchingStep({
-  complete,
-  active,
-  title,
-  detail,
-}: {
-  complete: boolean;
-  active: boolean;
-  title: string;
-  detail: string;
-}) {
-  return (
-    <View style={styles.matchStep}>
-      <View
-        accessibilityLabel={complete ? 'Complete' : active ? 'In progress' : 'Waiting'}
-        style={[
-          styles.matchStepDot,
-          complete && styles.matchStepDotComplete,
-          active && styles.matchStepDotActive,
-        ]}
-      >
-        <Text style={styles.matchStepDotText}>
-          {complete ? '✓' : active ? '•' : ''}
+              ? 'A professional is reviewing your request.'
+              : 'Contacting verified professionals near you.'}
         </Text>
       </View>
-      <View style={styles.matchStepCopy}>
-        <Text style={styles.matchStepTitle}>{title}</Text>
-        <Text style={styles.matchStepDetail}>{detail}</Text>
-      </View>
+
+      <BottomSheet peek={280} expandedHeight={460}>
+        <View style={{ gap: spacing.md }}>
+          {booking ? (
+            <>
+              <Row justify="space-between">
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Label>REQUEST #{booking.id}</Label>
+                  <Text style={styles.sheetTitle}>{booking.service.name}</Text>
+                </View>
+                <Pill
+                  label={noProviderAvailable ? 'No match' : 'Searching'}
+                  tone={noProviderAvailable ? 'warning' : 'brand'}
+                />
+              </Row>
+
+              <View style={styles.routeBlock}>
+                <AddressRow label="PICKUP" value={booking.requested_address} />
+                <Divider inset={26} />
+                <AddressRow
+                  label="WHEN"
+                  value={
+                    booking.scheduled_at
+                      ? new Date(booking.scheduled_at).toLocaleString()
+                      : 'As soon as possible'
+                  }
+                  tone="end"
+                />
+              </View>
+
+              <Row gap={spacing.sm}>
+                <View style={styles.statChip}>
+                  <Text style={styles.statValue}>{booking.matching?.attempt ?? 1}</Text>
+                  <Text style={styles.statLabel}>attempt</Text>
+                </View>
+                <View style={styles.statChip}>
+                  <Text style={styles.statValue}>{booking.matching?.offers_sent ?? 0}</Text>
+                  <Text style={styles.statLabel}>contacted</Text>
+                </View>
+                <View style={styles.statChip}>
+                  <Text style={styles.statValue}>
+                    {booking.service.price_type === 'quote'
+                      ? '—'
+                      : `₦${Number(booking.service.price_from ?? 0).toLocaleString('en-NG')}`}
+                  </Text>
+                  <Text style={styles.statLabel}>estimate</Text>
+                </View>
+              </Row>
+            </>
+          ) : (
+            <Text style={styles.stateText}>
+              {loading ? 'Loading your request…' : 'Preparing your request…'}
+            </Text>
+          )}
+
+          {error ? <InlineNotice kind="error" message={error} /> : null}
+
+          {noProviderAvailable ? (
+            <Button title="Try matching again" loading={actionLoading} onPress={() => void retry()} />
+          ) : (
+            <Button
+              title="View booking details"
+              variant="secondary"
+              onPress={() => navigation.replace('Booking', { bookingId: route.params.bookingId })}
+            />
+          )}
+          {canCancel ? (
+            <Button
+              title="Cancel request"
+              variant="text"
+              loading={actionLoading}
+              onPress={() => void cancel()}
+            />
+          ) : null}
+        </View>
+      </BottomSheet>
     </View>
   );
 }
 
+/* ================================================================== *
+ * Booking detail — Bolt in-trip state
+ * ================================================================== */
 export function BookingDetailScreen() {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<RootStackParamList, 'Booking'>>();
@@ -793,20 +810,21 @@ export function BookingDetailScreen() {
   const [error, setError] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  const load = useCallback(async (quiet = false) => {
-    if (!quiet) {
-      setLoading(true);
-    }
-    setError('');
-    try {
-      const response = await api.booking(route.params.bookingId);
-      setBooking(response.data);
-    } catch (loadError) {
-      setError(serializeApiError(loadError));
-    } finally {
-      setLoading(false);
-    }
-  }, [route.params.bookingId]);
+  const load = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setLoading(true);
+      setError('');
+      try {
+        const response = await api.booking(route.params.bookingId);
+        setBooking(response.data);
+      } catch (loadError) {
+        setError(serializeApiError(loadError));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [route.params.bookingId],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -815,6 +833,19 @@ export function BookingDetailScreen() {
       return () => clearInterval(interval);
     }, [load]),
   );
+
+  const runAction = async (action: () => Promise<unknown>) => {
+    setActionLoading(true);
+    setError('');
+    try {
+      await action();
+      await load();
+    } catch (actionError) {
+      setError(serializeApiError(actionError));
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const cancel = () => {
     Alert.alert(
@@ -825,7 +856,10 @@ export function BookingDetailScreen() {
         {
           text: 'Cancel request',
           style: 'destructive',
-          onPress: () => void runAction(async () => api.cancelBooking(route.params.bookingId, 'Customer cancelled')),
+          onPress: () =>
+            void runAction(() =>
+              api.cancelBooking(route.params.bookingId, 'Customer cancelled'),
+            ),
         },
       ],
     );
@@ -845,30 +879,21 @@ export function BookingDetailScreen() {
     }
   };
 
-  const runAction = async (action: () => Promise<unknown>) => {
-    setActionLoading(true);
-    setError('');
-    try {
-      await action();
-      await load();
-    } catch (actionError) {
-      setError(serializeApiError(actionError));
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   const startCheckout = async (gateway: 'paystack' | 'flutterwave') => {
     setActionLoading(true);
     setError('');
     try {
       const response = await api.checkoutBooking(route.params.bookingId, gateway);
-      setBooking((current) => current ? {
-        ...current,
-        payment_id: response.data.id,
-        payment_status: response.data.status,
-        payment_gateway: gateway,
-      } : current);
+      setBooking((current) =>
+        current
+          ? {
+              ...current,
+              payment_id: response.data.id,
+              payment_status: response.data.status,
+              payment_gateway: gateway,
+            }
+          : current,
+      );
       await Linking.openURL(response.data.checkout_url);
     } catch (checkoutError) {
       setError(serializeApiError(checkoutError));
@@ -885,7 +910,11 @@ export function BookingDetailScreen() {
   };
 
   if (loading) {
-    return <Screen><Text style={styles.stateText}>Loading booking…</Text></Screen>;
+    return (
+      <Screen>
+        <Text style={styles.stateText}>Loading booking…</Text>
+      </Screen>
+    );
   }
   if (error && !booking) {
     return (
@@ -896,87 +925,111 @@ export function BookingDetailScreen() {
     );
   }
   if (!booking) {
-    return <Screen><EmptyState title="Booking not found" body="It may have been removed." /></Screen>;
+    return (
+      <Screen>
+        <EmptyState title="Booking not found" body="It may have been removed." />
+      </Screen>
+    );
   }
 
   const providerName = booking.provider?.business_name ?? booking.provider?.name;
   const canCancel = booking.can_cancel ?? activeStatuses.includes(booking.status);
   const canReview = booking.can_review ?? booking.status === 'completed';
+  const inTrip = ['en_route', 'arrived', 'in_progress'].includes(booking.status);
 
   return (
     <Screen>
-      <View style={styles.bookingTitleRow}>
-        <View style={styles.bookingTitleCopy}>
-          <Label>BOOKING #{booking.id}</Label>
-          <Heading>{booking.service.name}</Heading>
-        </View>
-        <Pill
-          label={statusNames[booking.status]}
-          tone={
-            booking.status === 'cancelled'
-              ? 'red'
-              : booking.status === 'completed'
-                ? 'green'
-                : 'amber'
-          }
-        />
+      {/* Status hero — Bolt's trip status banner */}
+      <View style={styles.statusHero}>
+        <Row justify="space-between">
+          <Label style={{ color: palette.brandInk }}>BOOKING #{booking.id}</Label>
+          <Pill label={statusNames[booking.status]} tone={statusTone(booking.status)} />
+        </Row>
+        <Text style={styles.statusHeadline}>{statusNames[booking.status]}</Text>
+        <Text style={styles.statusSub}>
+          {inTrip
+            ? 'Your professional is on the job. Keep this screen open for live updates.'
+            : booking.status === 'completed'
+              ? 'This service is complete. Thanks for using Neybor.'
+              : 'We will keep this page updated as your booking progresses.'}
+        </Text>
       </View>
 
+      {/* Professional card */}
       {booking.provider ? (
-        <Card>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              navigation.navigate('Provider', { providerId: booking.provider!.id })
-            }
-            style={styles.providerCard}
-          >
+        <Card onPress={() => navigation.navigate('Provider', { providerId: booking.provider!.id })}>
+          <Row gap={spacing.md}>
             <Avatar
               name={providerName ?? 'Professional'}
               uri={booking.provider.avatar_url}
-              size={50}
+              size={52}
             />
-            <View style={styles.providerInfo}>
+            <View style={{ flex: 1, gap: 3 }}>
               <Text style={styles.cardTitle}>{providerName}</Text>
-              <Rating
-                value={booking.provider.rating}
-                count={booking.provider.review_count}
-              />
+              <Rating value={booking.provider.rating} count={booking.provider.review_count} />
             </View>
-            <Text style={styles.arrow}>›</Text>
-          </Pressable>
+            <Icon name="chevronRight" size={18} color={palette.faint} />
+          </Row>
+          {inTrip ? (
+            <Row gap={spacing.sm} style={{ marginTop: spacing.md }}>
+              <Button
+                title="Call"
+                variant="secondary"
+                size="md"
+                icon="phone"
+                style={{ flex: 1 }}
+                onPress={() => {
+                  const phone = booking.provider?.phone;
+                  if (phone) void Linking.openURL(`tel:${phone}`);
+                }}
+              />
+              <Button
+                title="Message"
+                variant="secondary"
+                size="md"
+                style={{ flex: 1 }}
+                onPress={() => navigation.navigate('Support')}
+              />
+            </Row>
+          ) : null}
         </Card>
       ) : (
         <Card>
-          <Text style={styles.cardTitle}>We’re looking for an available pro</Text>
-          <Text style={styles.cardSub}>We’ll let you know when someone responds.</Text>
+          <Text style={styles.cardTitle}>We are looking for an available pro</Text>
+          <Text style={styles.cardSub}>We will let you know when someone responds.</Text>
         </Card>
       )}
 
-      <Card>
-        <Text style={styles.cardTitle}>Service location</Text>
-        <Text style={styles.cardSub}>{booking.requested_address}</Text>
-        {booking.scheduled_at ? (
-          <Text style={styles.cardSub}>
-            {new Date(booking.scheduled_at).toLocaleString()}
-          </Text>
-        ) : (
-          <Text style={styles.cardSub}>As soon as possible</Text>
-        )}
+      {/* Route block */}
+      <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
+        <AddressRow label="PICKUP" value={booking.requested_address} />
+        <Divider inset={26} />
+        <AddressRow
+          label="WHEN"
+          value={
+            booking.scheduled_at
+              ? new Date(booking.scheduled_at).toLocaleString()
+              : 'As soon as possible'
+          }
+          tone="end"
+        />
       </Card>
 
-      <View style={styles.formSection}>
+      {booking.notes ? (
+        <Card>
+          <Label>YOUR NOTE</Label>
+          <Text style={[styles.cardSub, { marginTop: 4 }]}>{booking.notes}</Text>
+        </Card>
+      ) : null}
+
+      {/* Progress timeline */}
+      <View style={{ gap: spacing.md }}>
         <SectionTitle title="Service progress" />
         {(booking.events ?? [{ status: booking.status, created_at: booking.created_at }]).map(
           (event, index) => (
             <View key={`${event.status}-${event.created_at}`} style={styles.timelineItem}>
               <View style={styles.timelineRail}>
-                <View
-                  style={[
-                    styles.timelineDot,
-                    index === 0 && styles.timelineDotActive,
-                  ]}
-                />
+                <View style={[styles.timelineDot, index === 0 && styles.timelineDotActive]} />
                 {index < (booking.events?.length ?? 1) - 1 ? (
                   <View style={styles.timelineLine} />
                 ) : null}
@@ -986,31 +1039,24 @@ export function BookingDetailScreen() {
                 <Text style={styles.timelineDate}>
                   {new Date(event.created_at).toLocaleString()}
                 </Text>
-                {event.note ? (
-                  <Text style={styles.cardSub}>{event.note}</Text>
-                ) : null}
+                {event.note ? <Text style={styles.cardSub}>{event.note}</Text> : null}
               </View>
             </View>
           ),
         )}
       </View>
-      {booking.notes ? (
-        <Card>
-          <Text style={styles.cardTitle}>Your note</Text>
-          <Text style={styles.cardSub}>{booking.notes}</Text>
-        </Card>
-      ) : null}
+
       {error ? <InlineNotice kind="error" message={error} /> : null}
 
+      {/* Payment */}
       {booking.status === 'completed' && booking.quote_amount != null ? (
         <Card>
-          <Text style={styles.cardTitle}>Payment</Text>
-          <Text style={styles.cardSub}>
-            Agreed total: ₦{booking.quote_amount.toLocaleString()}
-          </Text>
-          {booking.payment_status === 'paid' ? (
-            <Pill label="Paid" tone="green" />
-          ) : booking.payment_id ? (
+          <Row justify="space-between">
+            <Text style={styles.cardTitle}>Payment</Text>
+            {booking.payment_status === 'paid' ? <Pill label="Paid" tone="brand" /> : null}
+          </Row>
+          <Text style={styles.fareTotal}>₦{booking.quote_amount.toLocaleString()}</Text>
+          {booking.payment_status === 'paid' ? null : booking.payment_id ? (
             <>
               {booking.payment_gateway ? (
                 <Button
@@ -1054,15 +1100,9 @@ export function BookingDetailScreen() {
         />
       ) : null}
       {booking.status === 'in_progress' ? (
-        <Text style={styles.cardSub}>Your professional will mark the service complete when the work is finished.</Text>
-      ) : null}
-      {canCancel ? (
-        <Button
-          title="Cancel request"
-          variant="danger"
-          loading={actionLoading}
-          onPress={cancel}
-        />
+        <Text style={styles.cardSub}>
+          Your professional will mark the service complete when the work is finished.
+        </Text>
       ) : null}
       {canReview ? (
         <Button
@@ -1082,10 +1122,21 @@ export function BookingDetailScreen() {
           onPress={() => navigation.navigate('MainTabs', { screen: 'Discover' })}
         />
       ) : null}
+      {canCancel ? (
+        <Button
+          title="Cancel request"
+          variant="text"
+          loading={actionLoading}
+          onPress={cancel}
+        />
+      ) : null}
     </Screen>
   );
 }
 
+/* ================================================================== *
+ * Review
+ * ================================================================== */
 export function ReviewScreen() {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<RootStackParamList, 'Review'>>();
@@ -1122,14 +1173,16 @@ export function ReviewScreen() {
             onPress={() => setRating(value)}
             style={styles.starButton}
           >
-            <Text style={[styles.star, value <= rating && styles.starSelected]}>
-              ★
-            </Text>
+            <Text style={[styles.star, value <= rating && styles.starSelected]}>★</Text>
           </Pressable>
         ))}
       </View>
       <Text style={styles.ratingPrompt}>
-        {['', 'We’ll help make it right.', 'It could be better.', 'Good service.', 'Great experience!', 'Excellent!'][rating]}
+        {
+          ['', 'We will help make it right.', 'It could be better.', 'Good service.', 'Great experience!', 'Excellent!'][
+            rating
+          ]
+        }
       </Text>
       <TextField
         label="Share a few details (optional)"
@@ -1142,160 +1195,202 @@ export function ReviewScreen() {
         style={styles.notes}
       />
       {error ? <InlineNotice kind="error" message={error} /> : null}
-      <Button
-        title="Submit review"
-        loading={loading}
-        onPress={() => void submit()}
-      />
+      <Button title="Submit review" loading={loading} onPress={() => void submit()} />
     </Screen>
   );
 }
 
-function BookingCard({
-  booking,
-  onPress,
-}: {
-  booking: Booking;
-  onPress: () => void;
-}) {
+/* ================================================================== *
+ * Shared pieces
+ * ================================================================== */
+function BookingCard({ booking, onPress }: { booking: Booking; onPress: () => void }) {
   const providerName = booking.provider?.business_name ?? booking.provider?.name;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.bookingCard, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.bookingCard, pressed && { opacity: 0.85 }]}
     >
-      <View style={styles.bookingCardTop}>
-        <View style={styles.bookingCardTitle}>
+      <Row justify="space-between" align="flex-start">
+        <View style={{ flex: 1, gap: 3 }}>
           <Label>BOOKING #{booking.id}</Label>
           <Text style={styles.bookingService}>{booking.service.name}</Text>
         </View>
-        <Pill
-          label={statusNames[booking.status]}
-          tone={
-            booking.status === 'cancelled'
-              ? 'red'
-              : booking.status === 'completed'
-                ? 'green'
-                : 'amber'
-          }
-        />
-      </View>
+        <Pill label={statusNames[booking.status]} tone={statusTone(booking.status)} />
+      </Row>
       <Divider />
-      <View style={styles.bookingCardBottom}>
-        <View style={styles.bookingProvider}>
-          {providerName ? (
-            <Avatar
-              name={providerName}
-              uri={booking.provider?.avatar_url}
-              size={33}
-            />
-          ) : null}
-          <View style={styles.bookingInfo}>
-            <Text style={styles.cardSub}>
-              {providerName ?? 'Finding a professional'}
-            </Text>
-            <Text style={styles.cardSub} numberOfLines={1}>
-              {booking.requested_address}
-            </Text>
+      <Row gap={spacing.md}>
+        {providerName ? (
+          <Avatar name={providerName} uri={booking.provider?.avatar_url} size={34} />
+        ) : (
+          <View style={styles.pendingAvatar}>
+            <Icon name="search" size={15} color={palette.muted} />
           </View>
+        )}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.cardSub}>{providerName ?? 'Finding a professional'}</Text>
+          <Text numberOfLines={1} style={styles.cardSub}>
+            {booking.requested_address}
+          </Text>
         </View>
-        <Text style={styles.arrow}>›</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function Segment({
-  title,
-  selected,
-  onPress,
-}: {
-  title: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-      style={[styles.segment, selected && styles.segmentSelected]}
-    >
-      <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>
-        {title}
-      </Text>
+        <Icon name="chevronRight" size={18} color={palette.faint} />
+      </Row>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  bookingHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  refreshButton: { width: 42, height: 42, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
-  refreshText: { color: colors.green, fontSize: 24 },
-  segmentRow: { flexDirection: 'row', backgroundColor: '#e9ede9', padding: 4, borderRadius: 14, gap: 4 },
-  segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
-  segmentSelected: { backgroundColor: colors.white },
-  segmentText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
-  segmentTextSelected: { color: colors.greenDark },
-  stateText: { color: colors.muted, fontSize: 13, textAlign: 'center', paddingVertical: 28 },
-  bookingList: { gap: 12 },
-  bookingCard: { backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: 18, padding: 15, gap: 12 },
-  pressed: { opacity: 0.75 },
-  bookingCardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  bookingCardTitle: { flex: 1, gap: 5 },
-  bookingService: { color: colors.ink, fontSize: 15, fontWeight: '800' },
-  bookingCardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  bookingProvider: { flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 },
-  bookingInfo: { flex: 1, gap: 3 },
-  cardTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' },
-  cardSub: { color: colors.muted, fontSize: 12, lineHeight: 18 },
-  priceText: { color: colors.green, fontWeight: '800', fontSize: 13 },
-  formSection: { gap: 10 },
-  locationOption: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
-  locationOptionSelected: { borderColor: colors.green, backgroundColor: '#f1f7f2' },
-  locationOptionIcon: { color: colors.green, fontSize: 22 },
-  locationOptionCopy: { flex: 1, gap: 3 },
-  locationOptionLabel: { color: colors.ink, fontSize: 13, fontWeight: '800' },
-  locationOptionAddress: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  radio: { color: colors.green, fontSize: 17 },
-  notes: { minHeight: 100, paddingTop: 13 },
-  legal: { color: colors.muted, fontSize: 11, textAlign: 'center' },
-  locationScreen: { gap: 14 },
-  locationMapWrap: { height: 300, overflow: 'hidden', borderRadius: 20, borderWidth: 1, borderColor: colors.line, position: 'relative' },
-  locationMap: { ...StyleSheet.absoluteFill },
-  locationMapPinContainer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  locationMapPin: { width: 20, height: 20, borderRadius: 10, borderWidth: 3, borderColor: colors.white, backgroundColor: colors.green, elevation: 4 },
-  mapHint: { position: 'absolute', top: 10, left: 10, right: 10, alignItems: 'center' },
-  mapHintText: { color: colors.ink, fontSize: 12, fontWeight: '700', backgroundColor: '#ffffffee', borderRadius: 20, paddingHorizontal: 13, paddingVertical: 8 },
-  matchingScreen: { gap: 12, paddingTop: 25 },
-  matchingIcon: { width: 74, height: 74, borderRadius: 40, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
-  matchingGlyph: { color: colors.green, fontSize: 36, fontWeight: '800' },
-  matchProgress: { gap: 14, paddingVertical: 6 },
-  matchStep: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  matchStepDot: { width: 24, height: 24, borderRadius: 13, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  matchStepDotComplete: { backgroundColor: colors.green, borderColor: colors.green },
-  matchStepDotActive: { borderColor: colors.green, backgroundColor: colors.mint },
-  matchStepDotText: { color: colors.white, fontSize: 13, fontWeight: '900' },
-  matchStepCopy: { flex: 1, gap: 3 },
-  matchStepTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' },
-  matchStepDetail: { color: colors.muted, fontSize: 11, lineHeight: 16 },
-  bookingTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  bookingTitleCopy: { flex: 1, gap: 6 },
-  providerCard: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  providerInfo: { flex: 1, gap: 4 },
-  arrow: { color: colors.muted, fontSize: 24 },
-  timelineItem: { minHeight: 53, flexDirection: 'row', gap: 12 },
+  stateText: {
+    ...type.small,
+    color: palette.muted,
+    textAlign: 'center',
+    paddingVertical: spacing.xxl,
+  },
+  legal: { ...type.caption, color: palette.muted, textAlign: 'center' },
+  notes: { minHeight: 100, paddingTop: spacing.md },
+
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+
+  optionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: palette.white,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: palette.ink,
+    padding: spacing.md + 2,
+  },
+  optionIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: radius.md,
+    backgroundColor: palette.brandSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionTitle: { ...type.bodyStrong, color: palette.ink },
+  optionMeta: { ...type.small, color: palette.muted },
+  optionPrice: { ...type.subheading, color: palette.ink },
+  optionPriceNote: { ...type.caption, color: palette.muted },
+
+  bookingCard: {
+    backgroundColor: palette.white,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: palette.line,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  bookingService: { ...type.bodyStrong, color: palette.ink },
+  pendingAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: palette.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: { ...type.bodyStrong, color: palette.ink },
+  cardSub: { ...type.small, color: palette.muted },
+
+  mapRoot: { flex: 1, backgroundColor: palette.canvas },
+  mapTopBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  mapTopTitle: {
+    flex: 1,
+    backgroundColor: palette.white,
+    borderRadius: radius.pill,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.control,
+  },
+  mapTopTitleText: { ...type.smallStrong, color: palette.ink },
+  centerPinLayer: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 120,
+  },
+  mapControls: { position: 'absolute', right: spacing.lg },
+  sheetTitle: { ...type.heading, color: palette.ink },
+  sheetSub: { ...type.small, color: palette.muted },
+
+  matchRoot: { flex: 1, backgroundColor: palette.ink },
+  matchCanvas: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xxl,
+    gap: spacing.md,
+    paddingBottom: 200,
+  },
+  matchHeadline: { ...type.title, color: palette.white, textAlign: 'center' },
+  matchSub: { ...type.small, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
+
+  routeBlock: {
+    backgroundColor: palette.surfaceAlt,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+  },
+  statChip: {
+    flex: 1,
+    backgroundColor: palette.surfaceAlt,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statValue: { ...type.subheading, color: palette.ink },
+  statLabel: { ...type.caption, color: palette.muted },
+
+  statusHero: {
+    backgroundColor: palette.brandSoft,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  statusHeadline: { ...type.title, color: palette.ink },
+  statusSub: { ...type.small, color: palette.inkSoft },
+  fareTotal: { ...type.display, color: palette.ink, marginVertical: spacing.xs },
+
+  timelineItem: { minHeight: 53, flexDirection: 'row', gap: spacing.md },
   timelineRail: { width: 14, alignItems: 'center' },
-  timelineDot: { width: 10, height: 10, borderRadius: 6, backgroundColor: '#cbd5ce', marginTop: 3 },
-  timelineDotActive: { backgroundColor: colors.green },
-  timelineLine: { flex: 1, width: 1, backgroundColor: colors.line, marginTop: 4 },
-  timelineCopy: { flex: 1, gap: 4, paddingBottom: 12 },
-  timelineTitle: { color: colors.ink, fontWeight: '700', fontSize: 13 },
-  timelineDate: { color: colors.muted, fontSize: 11 },
-  ratingPicker: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingTop: 10 },
-  starButton: { padding: 4 },
-  star: { color: '#cdd5cf', fontSize: 38 },
-  starSelected: { color: '#d5962c' },
-  ratingPrompt: { textAlign: 'center', color: colors.greenDark, fontWeight: '700', fontSize: 14 },
+  timelineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: palette.lineStrong,
+    marginTop: 3,
+  },
+  timelineDotActive: { backgroundColor: palette.brand },
+  timelineLine: { flex: 1, width: 1, backgroundColor: palette.line, marginTop: 4 },
+  timelineCopy: { flex: 1, gap: 3, paddingBottom: spacing.md },
+  timelineTitle: { ...type.smallStrong, color: palette.ink },
+  timelineDate: { ...type.caption, color: palette.muted },
+
+  ratingPicker: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  starButton: { padding: spacing.xs },
+  star: { color: palette.lineStrong, fontSize: 38 },
+  starSelected: { color: palette.ink },
+  ratingPrompt: {
+    textAlign: 'center',
+    ...type.bodyStrong,
+    color: palette.ink,
+  },
 });
