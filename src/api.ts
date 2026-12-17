@@ -63,6 +63,18 @@ function asNumber(value: unknown): number | null {
   return null;
 }
 
+function normalizeSavedLocation(value: unknown): SavedLocation {
+  const location = asRecord(value);
+  return {
+    id: asNumber(location.id) ?? 0,
+    label: String(location.label ?? 'My place'),
+    address: String(location.address ?? ''),
+    latitude: asNumber(location.latitude) ?? 0,
+    longitude: asNumber(location.longitude) ?? 0,
+    is_default: Boolean(location.is_default),
+  };
+}
+
 function normalizeCategory(value: unknown): ServiceCategory {
   const category = asRecord(value);
   return {
@@ -683,9 +695,9 @@ export const api = {
   },
 
   async verifyEmail(code: string) {
-    return request<{ message: string }>('/auth/email/verify', {
+    return request<{ message: string; data?: Customer }>('/auth/email/verify', {
       method: 'POST',
-      body: jsonBody({ verification_url: code }),
+      body: jsonBody({ code }),
     });
   },
 
@@ -842,15 +854,16 @@ export const api = {
   async savedLocations() {
     const response = await request<unknown>('/customer/saved-locations');
     return {
-      data: listFromResponse(response, (item) => item as SavedLocation),
+      data: listFromResponse(response, normalizeSavedLocation),
     };
   },
 
   async saveLocation(input: Omit<SavedLocation, 'id'>) {
-    return request<ApiEnvelope<SavedLocation>>('/customer/saved-locations', {
+    const response = await request<ApiEnvelope<unknown>>('/customer/saved-locations', {
       method: 'POST',
       body: jsonBody(input),
     });
+    return { ...response, data: normalizeSavedLocation(response.data) };
   },
 
   async deleteLocation(locationId: number) {
@@ -861,10 +874,11 @@ export const api = {
   },
 
   async setDefaultLocation(locationId: number) {
-    return request<ApiEnvelope<SavedLocation>>(
+    const response = await request<ApiEnvelope<unknown>>(
       `/customer/saved-locations/${locationId}`,
       { method: 'PATCH', body: jsonBody({ is_default: true }) },
     );
+    return { ...response, data: normalizeSavedLocation(response.data) };
   },
 
   async notifications() {

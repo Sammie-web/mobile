@@ -58,6 +58,7 @@ export function ProviderDashboardScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [otpCode, setOtpCode] = useState('');
 
   const refresh = useCallback(async () => {
     try {
@@ -127,6 +128,7 @@ export function ProviderDashboardScreen() {
 
   const sendVerification = async () => {
     setBusy(true);
+    setError('');
     try {
       const response = await api.sendVerificationEmail();
       setMessage(response.message);
@@ -137,8 +139,28 @@ export function ProviderDashboardScreen() {
     }
   };
 
+  const verifyOtp = async () => {
+    setError('');
+    setMessage('');
+    if (!/^\d{4}$/.test(otpCode.trim())) {
+      setError('Enter the 4-digit verification code from your email.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await api.verifyEmail(otpCode.trim());
+      setMessage(response.message);
+      setOtpCode('');
+      await refresh();
+    } catch (verificationError) {
+      setError(serializeApiError(verificationError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!dashboard && loading) {
-    return <Screen><Label>PROVIDER HOME</Label><Heading>Loading your dashboard…</Heading></Screen>;
+    return <Screen><Label>PROVIDER HOME</Label><Heading>Loading your dashboard\u2026</Heading></Screen>;
   }
   if (!dashboard) {
     return (
@@ -162,7 +184,7 @@ export function ProviderDashboardScreen() {
         <Avatar name={profile.business_name || profile.name} uri={profile.avatar_url} size={52} />
       </View>
 
-      {/* Bolt driver "you're online" hero — dark, full-bleed status block */}
+      {/* Bolt driver "you're online" hero \u2014 dark, full-bleed status block */}
       <View style={styles.hero}>
         <View style={styles.statusRow}>
           <View style={styles.statusCopy}>
@@ -190,7 +212,16 @@ export function ProviderDashboardScreen() {
         <Card>
           <SectionTitle title="Verify your contact email" />
           <Text style={styles.muted}>Verify your email address to submit your professional profile for approval.</Text>
-          <Button title="Send verification email" variant="secondary" loading={busy} onPress={() => void sendVerification()} />
+          <Button title="Send 4-digit code" variant="secondary" loading={busy} onPress={() => void sendVerification()} />
+          <TextField
+            label="4-digit verification code"
+            value={otpCode}
+            onChangeText={(value) => setOtpCode(value.replace(/\D/g, '').slice(0, 4))}
+            keyboardType="number-pad"
+            maxLength={4}
+            placeholder="Enter the 4-digit code"
+          />
+          <Button title="Verify email" loading={busy} onPress={() => void verifyOtp()} />
         </Card>
       ) : null}
       <Card>
@@ -212,7 +243,7 @@ export function ProviderDashboardScreen() {
         <Stat title="Incoming" value={stats.incoming_requests} />
         <Stat title="Active jobs" value={stats.active_bookings} />
         <Stat title="Completed" value={stats.completed_jobs} />
-        <Stat title="Earnings" value={`₦${stats.earnings.toLocaleString('en-NG')}`} />
+        <Stat title="Earnings" value={`\u20a6${stats.earnings.toLocaleString('en-NG')}`} />
       </View>
       <Card>
         <View style={styles.statusRow}>
@@ -241,18 +272,18 @@ export function ProviderDashboardScreen() {
             <Text style={styles.cardTitle}>{offer.service.name}</Text>
             <Pill label={`${offer.distance_km.toFixed(1)} km`} tone="neutral" />
           </View>
-          <Text style={styles.muted}>{offer.booking.customer_label ?? 'Neybor customer'} · {offer.booking.location_preview}</Text>
+          <Text style={styles.muted}>{offer.booking.customer_label ?? 'Neybor customer'} \u00b7 {offer.booking.location_preview}</Text>
           <Text style={styles.muted}>{offer.service.description}</Text>
           {offer.service.base_price !== null && offer.service.base_price !== undefined ? (
             <Text style={styles.muted}>
-              Listed price: ₦{Number(offer.service.base_price).toLocaleString('en-NG')}
+              Listed price: \u20a6{Number(offer.service.base_price).toLocaleString('en-NG')}
               {offer.service.price_unit ? ` / ${offer.service.price_unit}` : ''}
             </Text>
           ) : <Text style={styles.muted}>Pricing: to be agreed with customer</Text>}
           {offer.booking.scheduled_at ? (
             <Text style={styles.muted}>Requested for {new Date(offer.booking.scheduled_at).toLocaleString()}</Text>
           ) : <Text style={styles.muted}>Requested as soon as possible</Text>}
-          {offer.booking.notes ? <Text style={styles.muted}>“{offer.booking.notes}”</Text> : null}
+          {offer.booking.notes ? <Text style={styles.muted}>\u201c{offer.booking.notes}\u201d</Text> : null}
           <Text style={styles.muted}>The exact address and customer contact are shared after you accept.</Text>
           <OfferExpiry expiresAt={offer.expires_at} />
           <View style={styles.actionRow}>
@@ -261,7 +292,7 @@ export function ProviderDashboardScreen() {
           </View>
         </Card>
       )) : (
-        <EmptyState icon="⌖" title="No new requests" body="When a matching customer request comes in, it will appear here." />
+        <EmptyState icon="\u2316" title="No new requests" body="When a matching customer request comes in, it will appear here." />
       )}
       <SectionTitle title="Active bookings" />
       {dashboard.bookings.length ? dashboard.bookings.slice(0, 4).map((booking) => (
@@ -351,7 +382,7 @@ export function ProviderJobsScreen() {
         <View style={styles.action}><Button title="Completed" variant={status === 'completed' ? 'primary' : 'secondary'} onPress={() => setStatus('completed')} /></View>
       </View>
       {error ? <InlineNotice kind="error" message={error} /> : null}
-      {loading ? <Text style={styles.muted}>Loading bookings…</Text> : jobs.length ? jobs.map((job) => (
+      {loading ? <Text style={styles.muted}>Loading bookings\u2026</Text> : jobs.length ? jobs.map((job) => (
         <Card key={job.id}>
           <View style={styles.statusRow}>
             <Text style={styles.cardTitle}>{job.service.name}</Text>
@@ -362,13 +393,13 @@ export function ProviderJobsScreen() {
           <Text style={styles.muted}>{job.requested_address}</Text>
           {job.scheduled_at ? <Text style={styles.muted}>Scheduled: {new Date(job.scheduled_at).toLocaleString()}</Text> : null}
           {job.notes ? <Text style={styles.muted}>Notes: {job.notes}</Text> : null}
-          {job.quote_amount !== null && job.quote_amount !== undefined ? <Text style={styles.cardTitle}>₦{job.quote_amount.toLocaleString('en-NG')}</Text> : null}
+          {job.quote_amount !== null && job.quote_amount !== undefined ? <Text style={styles.cardTitle}>\u20a6{job.quote_amount.toLocaleString('en-NG')}</Text> : null}
           {job.events?.length ? (
             <View style={styles.jobTimeline}>
               {job.events.map((event, index) => (
                 <Text key={`${event.status}-${event.created_at}-${index}`} style={styles.muted}>
-                  • {bookingStatusLabel(event.status)} · {new Date(event.created_at).toLocaleString()}
-                  {event.note ? ` — ${event.note}` : ''}
+                  \u2022 {bookingStatusLabel(event.status)} \u00b7 {new Date(event.created_at).toLocaleString()}
+                  {event.note ? ` \u2014 ${event.note}` : ''}
                 </Text>
               ))}
             </View>
@@ -394,7 +425,7 @@ export function ProviderJobsScreen() {
           {status === 'active' && job.status === 'in_progress' ? (
             completingId === job.id ? (
               <>
-                <TextField label="Agreed final job amount (₦)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
+                <TextField label="Agreed final job amount (\u20a6)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
                 <Button title="Confirm completion" loading={busy} onPress={() => {
                   const value = Number(amount);
                   if (!Number.isFinite(value) || value < 0) {
@@ -636,7 +667,7 @@ export function ProviderBusinessScreen() {
     }
   };
 
-  if (loading) return <Screen><Heading>Loading your business profile…</Heading></Screen>;
+  if (loading) return <Screen><Heading>Loading your business profile\u2026</Heading></Screen>;
   return (
     <Screen>
       <Label>YOUR PROFESSIONAL PROFILE</Label>
@@ -662,7 +693,7 @@ export function ProviderBusinessScreen() {
         <TextField label="Coverage radius (km)" value={coverage} onChangeText={setCoverage} keyboardType="decimal-pad" />
         <Text style={styles.muted}>
           {profile?.latitude !== null && profile?.latitude !== undefined
-            ? `Service centre set · ${profile.coverage_radius_km} km coverage`
+            ? `Service centre set \u00b7 ${profile.coverage_radius_km} km coverage`
             : 'Set your service centre so matching can find you nearby.'}
         </Text>
         <Button title="Set current service location" variant="secondary" loading={busy} onPress={() => void setServiceLocation()} />
@@ -694,7 +725,7 @@ export function ProviderBusinessScreen() {
           <View key={service.id} style={styles.serviceRow}>
             <View style={styles.statusCopy}>
               <Text style={styles.cardTitle}>{service.name}</Text>
-              <Text style={styles.muted}>{service.category?.name ?? 'Service'} · {service.base_price === null ? 'Quote' : `₦${Number(service.base_price).toLocaleString('en-NG')} ${service.price_unit ?? ''}`}</Text>
+              <Text style={styles.muted}>{service.category?.name ?? 'Service'} \u00b7 {service.base_price === null ? 'Quote' : `\u20a6${Number(service.base_price).toLocaleString('en-NG')} ${service.price_unit ?? ''}`}</Text>
               <Text style={styles.muted} numberOfLines={2}>{service.description}</Text>
             </View>
             <View style={styles.serviceActions}>
@@ -727,7 +758,7 @@ export function ProviderBusinessScreen() {
         </View>
         <TextField label="Service name" value={serviceName} onChangeText={setServiceName} placeholder="e.g. Home electrical repairs" />
         <TextField label="Service description" value={description} onChangeText={setDescription} multiline textAlignVertical="top" style={styles.multiline} placeholder="Describe what is included." />
-        <TextField label="Starting price (₦; leave blank for quote)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0" />
+        <TextField label="Starting price (\u20a6; leave blank for quote)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0" />
         <TextField label="Pricing unit" value={priceUnit} onChangeText={setPriceUnit} placeholder="job, hour, visit" />
         <Button title={editingServiceId ? 'Update service' : 'Publish service'} loading={busy} onPress={() => void saveService()} />
         {editingServiceId ? <Button title="Cancel editing" variant="text" onPress={() => {
@@ -791,7 +822,7 @@ export function ProviderActivityScreen() {
       <Label>UPDATES</Label>
       <Heading subtitle="Booking and account updates from Neybor.">Notifications</Heading>
       {error ? <InlineNotice kind="error" message={error} /> : null}
-      {loading ? <Text style={styles.muted}>Loading notifications…</Text> : notifications.length ? notifications.map((notification) => (
+      {loading ? <Text style={styles.muted}>Loading notifications\u2026</Text> : notifications.length ? notifications.map((notification) => (
         <Card key={notification.id} onPress={() => notification.read_at ? undefined : void markRead(notification)}>
           <View style={styles.statusRow}>
             <Text style={styles.cardTitle}>{notification.title}</Text>
@@ -881,7 +912,7 @@ function BookingCard({ booking }: { booking: Booking }) {
         <Text style={styles.cardTitle}>{booking.service.name}</Text>
         <Pill label={bookingStatusLabel(booking.status)} tone="amber" />
       </View>
-      <Text style={styles.muted}>{booking.customer?.name ?? 'Neybor customer'} · {booking.requested_address}</Text>
+      <Text style={styles.muted}>{booking.customer?.name ?? 'Neybor customer'} \u00b7 {booking.requested_address}</Text>
     </Card>
   );
 }
