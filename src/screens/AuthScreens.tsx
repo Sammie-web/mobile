@@ -32,19 +32,19 @@ export function WelcomeScreen() {
       eyebrow: 'GOOD HELP, CLOSER',
       title: 'Find the right help, right around the corner.',
       body: 'Discover trusted local professionals for the things you need done.',
-      mark: '⌖',
+      mark: '\u2316',
     },
     {
       eyebrow: 'MADE FOR YOUR NEIGHBOURHOOD',
-      title: 'Know who’s coming to your door.',
+      title: 'Know who\u2019s coming to your door.',
       body: 'Compare services, verified profiles and honest reviews before you book.',
-      mark: '✓',
+      mark: '\u2713',
     },
     {
       eyebrow: 'SIMPLE FROM START TO FINISH',
       title: 'Book, follow along and get it done.',
       body: 'Send a request and see clear updates while your service is underway.',
-      mark: '↗',
+      mark: '\u2197',
     },
   ];
   const current = pages[page];
@@ -61,7 +61,7 @@ export function WelcomeScreen() {
         </View>
         <View style={styles.welcomeOrbitOne} />
         <View style={styles.welcomeOrbitTwo} />
-        <View style={styles.welcomePin}><Text style={styles.pinText}>✦</Text></View>
+        <View style={styles.welcomePin}><Text style={styles.pinText}>\u2726</Text></View>
       </View>
       <View style={styles.welcomeCopy}>
         <Label>{current.eyebrow}</Label>
@@ -235,7 +235,7 @@ export function RegisterScreen() {
       return;
     }
     if (password !== confirmation) {
-      setError('Your passwords don’t match.');
+      setError('Your passwords don\u2019t match.');
       return;
     }
 
@@ -338,7 +338,7 @@ export function RegisterScreen() {
       <Text style={styles.legal}>
         {accountRole === 'service_provider'
           ? 'Your email must be verified. Provider access to customer requests starts only after identity review and administrator approval.'
-          : 'By creating an account, you agree to Neybor’s Terms and Privacy Policy.'}
+          : 'By creating an account, you agree to Neybor\u2019s Terms and Privacy Policy.'}
       </Text>
       <Button
         title="Create account"
@@ -393,7 +393,7 @@ export function ForgotPasswordScreen() {
       return;
     }
     if (newPassword !== passwordConfirmation) {
-      setError('Your passwords don’t match.');
+      setError('Your passwords don\u2019t match.');
       return;
     }
     setLoading(true);
@@ -418,8 +418,8 @@ export function ForgotPasswordScreen() {
   return (
     <Screen>
       <BackLink onPress={() => navigation.goBack()} />
-      <View style={styles.authMark}><Text style={styles.authMarkGlyph}>↻</Text></View>
-      <Heading subtitle="We’ll send a secure reset link to your email address.">
+      <View style={styles.authMark}><Text style={styles.authMarkGlyph}>\u21bb</Text></View>
+      <Heading subtitle="We\u2019ll send a secure reset link to your email address.">
         Reset your password
       </Heading>
       {error ? <InlineNotice kind="error" message={error} /> : null}
@@ -506,8 +506,8 @@ export function VerifyAccountScreen() {
   const verify = async () => {
     setMessage('');
     setError('');
-    if (!code.trim()) {
-      setError('Enter the verification code from your email.');
+    if (!/^\d{4}$/.test(code.trim())) {
+      setError('Enter the 4-digit verification code from your email.');
       return;
     }
     setLoading(true);
@@ -525,31 +525,32 @@ export function VerifyAccountScreen() {
 
   return (
     <Screen>
-      <View style={styles.authMark}><Text style={styles.authMarkGlyph}>✉</Text></View>
-      <Heading subtitle={`We sent a verification code to ${user?.email ?? 'your email address'}.`}>
+      <View style={styles.authMark}><Text style={styles.authMarkGlyph}>\u2709</Text></View>
+      <Heading subtitle={`We sent a 4-digit verification code to ${user?.email ?? 'your email address'}.`}>
         Verify your email
       </Heading>
       {error ? <InlineNotice kind="error" message={error} /> : null}
       {message ? <InlineNotice kind="success" message={message} /> : null}
       <TextField
-        label="Verification link"
+        label="4-digit verification code"
         value={code}
-        onChangeText={setCode}
+        onChangeText={(value) => setCode(value.replace(/\D/g, '').slice(0, 4))}
         autoCapitalize="none"
         autoCorrect={false}
-        keyboardType="url"
-        placeholder="Paste the link from your email"
+        keyboardType="number-pad"
+        maxLength={4}
+        placeholder="Enter the 4-digit code"
         onSubmitEditing={() => void verify()}
       />
       <Button title="Verify email" loading={loading} onPress={() => void verify()} />
       <Button
-        title="Resend verification email"
+        title="Resend verification code"
         variant="text"
         loading={loading}
         onPress={() => void resend()}
       />
       <Button
-        title="I’ve verified my email"
+        title="I\u2019ve verified my email"
         variant="secondary"
         loading={loading}
         onPress={async () => {
@@ -575,7 +576,7 @@ function BackLink({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={styles.back}
     >
-      <Text style={styles.backText}>‹</Text>
+      <Text style={styles.backText}>\u2039</Text>
       <Text style={styles.backLabel}>Back</Text>
     </Pressable>
   );
