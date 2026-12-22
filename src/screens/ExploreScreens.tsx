@@ -500,7 +500,7 @@ export function CategoriesScreen() {
               ]}
             >
               <Text style={styles.categoryIcon}>
-                {category.icon ?? ['⌁', '✿', 'ϟ', '✦'][index % 4]}
+                {category.icon ?? ['⌁', '✿', 'ϟ', '✧'][index % 4]}
               </Text>
               <Text style={styles.categoryName}>{category.name}</Text>
               <Text style={styles.categoryCount}>
