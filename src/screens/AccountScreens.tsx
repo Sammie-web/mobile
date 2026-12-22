@@ -183,7 +183,7 @@ export function AccountScreen() {
         <SectionTitle title="Your Neybor" />
         <Card style={styles.menuCard}>
           <MenuRow
-            icon="⌖"
+            icon="pin"
             title="Saved locations"
             detail="Home, work and other places"
             onPress={() => navigation.navigate('SavedLocations')}
@@ -197,7 +197,7 @@ export function AccountScreen() {
           />
           <Divider />
           <MenuRow
-            icon="♧"
+            icon="bell"
             title="Notifications"
             onPress={() => navigation.navigate('Notifications')}
           />
@@ -331,7 +331,7 @@ export function SavedLocationsScreen() {
         ))
       ) : !error ? (
         <EmptyState
-          icon="⌖"
+          icon="pin"
           title="Save your go-to places"
           body="Add your home or work address for faster service requests."
         />
@@ -429,7 +429,7 @@ export function NotificationsScreen() {
         </View>
       ) : !error ? (
         <EmptyState
-          icon="♧"
+          icon="bell"
           title="You’re all caught up"
           body="Booking updates and service messages will appear here."
         />
