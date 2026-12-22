@@ -388,7 +388,7 @@ export function SearchScreen() {
         </View>
       ) : !error ? (
         <EmptyState
-          icon="⌕"
+          icon="search"
           title={query || categoryId ? 'No services found here' : 'What do you need help with?'}
           body={
             location
@@ -500,7 +500,7 @@ export function CategoriesScreen() {
               ]}
             >
               <Text style={styles.categoryIcon}>
-                {category.icon ?? ['⌁', '✿', 'ϟ', '✧'][index % 4]}
+                {category.icon ?? ['⌁', '✿', 'ϟ', '✦'][index % 4]}
               </Text>
               <Text style={styles.categoryName}>{category.name}</Text>
               <Text style={styles.categoryCount}>
@@ -511,7 +511,7 @@ export function CategoriesScreen() {
         </View>
       ) : !error ? (
         <EmptyState
-          icon="✦"
+          icon="star"
           title="Categories are on their way"
           body="Check again soon as local professionals join Neybor."
         />
@@ -810,7 +810,7 @@ export function ProviderProfileScreen() {
           ))
         ) : (
           <EmptyState
-            icon="★"
+            icon="star"
             title="No reviews yet"
             body="Reviews from completed bookings will appear here."
           />
