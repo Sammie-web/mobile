@@ -292,7 +292,7 @@ export function ProviderDashboardScreen() {
           </View>
         </Card>
       )) : (
-        <EmptyState icon="\u2316" title="No new requests" body="When a matching customer request comes in, it will appear here." />
+        <EmptyState icon="pin" title="No new requests" body="When a matching customer request comes in, it will appear here." />
       )}
       <SectionTitle title="Active bookings" />
       {dashboard.bookings.length ? dashboard.bookings.slice(0, 4).map((booking) => (
