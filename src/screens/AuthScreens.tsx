@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -488,14 +488,23 @@ export function VerifyAccountScreen() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const resend = async () => {
+    if (cooldown > 0 || loading) return;
     setMessage('');
     setError('');
     setLoading(true);
     try {
       const response = await api.sendVerificationEmail();
       setMessage(response.message);
+      setCooldown(60);
     } catch (sendError) {
       setError(serializeApiError(sendError));
     } finally {
@@ -544,9 +553,14 @@ export function VerifyAccountScreen() {
       />
       <Button title="Verify email" loading={loading} onPress={() => void verify()} />
       <Button
-        title="Resend verification code"
+        title={
+          cooldown > 0
+            ? `Resend code in ${cooldown}s`
+            : 'Resend verification code'
+        }
         variant="text"
         loading={loading}
+        disabled={cooldown > 0}
         onPress={() => void resend()}
       />
       <Button
