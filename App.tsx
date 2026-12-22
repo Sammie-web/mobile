@@ -51,7 +51,6 @@ import type {
 } from './src/types';
 import {
   ProviderActivityScreen,
-  ProviderApplicationScreen,
   ProviderBusinessScreen,
   ProviderDashboardScreen,
   ProviderJobsScreen,
@@ -231,7 +230,6 @@ function RootNavigator() {
           options={{ animation: 'fade' }}
         />
         <Stack.Screen name="ProviderTabs" component={ProviderWorkspace} options={{ animation: 'fade' }} />
-        <Stack.Screen name="ProviderApplication" component={ProviderApplicationScreen} />
         <Stack.Screen name="Search" component={SearchScreen} />
         <Stack.Screen name="Categories" component={CategoriesScreen} />
         <Stack.Screen name="Category" component={CategoryScreen} />
