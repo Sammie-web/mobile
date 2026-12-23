@@ -1,6 +1,7 @@
+import { Alert } from '../alerts';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
+  Platform,
   Image,
   Linking,
   Pressable,
@@ -10,7 +11,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from '../nativeNotifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -851,6 +852,10 @@ export function ProviderSettingsScreen() {
     navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] });
   };
   const enablePush = async () => {
+    if (Platform.OS === 'web') {
+      setError('Push alerts are available in the native app. Your activity is still visible here.');
+      return;
+    }
     if (!Device.isDevice) {
       setError('Push request alerts require a physical device.');
       return;

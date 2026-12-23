@@ -1,5 +1,6 @@
+import { Alert } from '../alerts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -9,7 +10,7 @@ import {
   Map,
   type CameraRef,
   type ViewStateChangeEvent,
-} from '@maplibre/maplibre-react-native';
+} from '../maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, serializeApiError } from '../api';
 import {
@@ -473,6 +474,10 @@ export function LocationPickerScreen() {
         zoom: mapRegionToZoom(next),
         duration: 350,
       });
+      if (Platform.OS === 'web') {
+        setMessage('Location found. Enter your street address below.');
+        return;
+      }
       const [place] = await Location.reverseGeocodeAsync({
         latitude: next.latitude,
         longitude: next.longitude,
@@ -491,6 +496,10 @@ export function LocationPickerScreen() {
 
   const updateAddressFromMap = async (latitude: number, longitude: number) => {
     setRegion((current) => ({ ...current, latitude, longitude }));
+    if (Platform.OS === 'web') {
+      setMessage('Pin placed. Enter the street address below.');
+      return;
+    }
     try {
       const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
       if (place) {

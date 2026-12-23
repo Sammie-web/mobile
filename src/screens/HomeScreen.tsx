@@ -9,7 +9,7 @@ import {
   UserLocation,
   type CameraRef,
   type ViewState,
-} from '@maplibre/maplibre-react-native';
+} from '../maps';
 import {
   ActivityIndicator,
   Pressable,
@@ -175,7 +175,7 @@ export default function HomeScreen() {
     });
   }, [services]);
 
-  const useCurrentLocation = async () => {
+  const locateCurrentPosition = async () => {
     setLocationMessage('');
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
@@ -342,7 +342,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Refresh map around my current location"
-          onPress={() => void useCurrentLocation()}
+          onPress={() => void locateCurrentPosition()}
           style={({ pressed }) => [styles.recenterButton, pressed && { opacity: 0.9 }]}
         >
           <Text style={styles.recenterText}>◎ My location</Text>

@@ -1,6 +1,7 @@
+import { Alert } from '../alerts';
 import { useCallback, useState } from 'react';
 import {
-  Alert,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,7 +14,7 @@ import {
 } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from '../nativeNotifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { api, serializeApiError } from '../api';
@@ -445,6 +446,10 @@ export function SettingsScreen() {
   const [message, setMessage] = useState('');
 
   const enableNotifications = async () => {
+    if (Platform.OS === 'web') {
+      setError('Push alerts are available in the native app. Your activity is still visible here.');
+      return;
+    }
     setError('');
     setMessage('');
     if (!user) {

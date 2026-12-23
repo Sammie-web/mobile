@@ -18,6 +18,7 @@
     "expo-secure-store": "~58.0.2",
     "expo-status-bar": "~58.0.4",
     "laravel-echo": "^2.6.3",
+    "maplibre-gl": "^6.23.1",
     "pusher-js": "^8.6.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -28,6 +29,9 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -35,7 +39,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:web": "expo export --platform web && node scripts/finalize-web.mjs",
+    "lint": "expo lint"
   },
   "private": true
 }
