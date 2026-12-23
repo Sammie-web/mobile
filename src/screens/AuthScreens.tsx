@@ -159,7 +159,6 @@ export function LoginScreen() {
 
   return (
     <Screen>
-      <BackLink onPress={() => navigation.goBack()} />
       <View style={styles.authBrand}>
         <Text style={styles.wordmark}>NEYBOR</Text>
       </View>
@@ -264,7 +263,6 @@ export function RegisterScreen() {
 
   return (
     <Screen>
-      <BackLink onPress={() => navigation.goBack()} />
       <View style={styles.authBrand}>
         <Text style={styles.wordmark}>NEYBOR</Text>
       </View>
@@ -417,7 +415,6 @@ export function ForgotPasswordScreen() {
 
   return (
     <Screen>
-      <BackLink onPress={() => navigation.goBack()} />
       <View style={styles.authMark}><Text style={styles.authMarkGlyph}>\u21bb</Text></View>
       <Heading subtitle="We\u2019ll send a secure reset link to your email address.">
         Reset your password
@@ -579,20 +576,6 @@ export function VerifyAccountScreen() {
         }}
       />
     </Screen>
-  );
-}
-
-function BackLink({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Go back"
-      onPress={onPress}
-      style={styles.back}
-    >
-      <Text style={styles.backText}>\u2039</Text>
-      <Text style={styles.backLabel}>Back</Text>
-    </Pressable>
   );
 }
 

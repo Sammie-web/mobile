@@ -26,6 +26,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation, useRoute, type NavigationProp } from '@react-navigation/native';
+import type { RootStackParamList } from '../types';
+import { useApp } from '../context';
 import { layout, motion, palette, radius, shadow, spacing, type } from '../theme';
 
 /* Backwards-compatible colour export: older screens import `colors`, which
@@ -270,16 +273,39 @@ export function Screen({
   background?: string;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const { user } = useApp();
+  const detailRoutes = [
+    'Login', 'Register', 'ForgotPassword', 'VerifyAccount', 'Search', 'Categories',
+    'Category', 'Service', 'Provider', 'Request', 'SavedLocations', 'Matching',
+    'Booking', 'Notifications', 'Settings', 'Support', 'Review',
+  ];
+  const showBack = detailRoutes.includes(route.name) && !(route.name === 'Settings' && navigation.getState().type === 'tab');
+  const goBack = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else if (['Login', 'Register', 'ForgotPassword'].includes(route.name)) navigation.navigate('Welcome');
+    else if (user?.role === 'service_provider') navigation.navigate('ProviderTabs', { screen: 'Dashboard' });
+    else navigation.navigate('MainTabs', { screen: 'Discover' });
+  };
+  const backControl = showBack ? (
+    <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={goBack}
+      style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8, paddingHorizontal: 4 }}>
+      <Text style={{ color: palette.brandInk, fontSize: 26, lineHeight: 30 }}>‹</Text>
+      <Text style={{ color: palette.brandInk, fontSize: 15, fontWeight: '700' }}>Back</Text>
+    </Pressable>
+  ) : null;
   const body = scroll ? (
     <ScrollView
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.screenContent, contentStyle]}
       showsVerticalScrollIndicator={false}
     >
+      {backControl}
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.screenContent, styles.fill, contentStyle]}>{children}</View>
+    <View style={[styles.screenContent, styles.fill, contentStyle]}>{backControl}{children}</View>
   );
 
   return (

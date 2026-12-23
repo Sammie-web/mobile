@@ -5,6 +5,8 @@ import * as Notifications from './src/nativeNotifications';
 import {
   createNavigationContainerRef,
   NavigationContainer,
+  getStateFromPath,
+  type LinkingOptions,
 } from '@react-navigation/native';
 import {
   createNativeStackNavigator,
@@ -61,6 +63,31 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<CustomerTabParamList>();
 const ProviderTabs = createBottomTabNavigator<ProviderTabParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['neybor://', 'https://neybor-mobile-web.pages.dev'],
+  getStateFromPath: (path, options) => {
+    if (path === '/' || path === '') return undefined;
+    return getStateFromPath(path, options);
+  },
+  config: {
+    screens: {
+      Welcome: 'welcome', Login: 'login', Register: 'register',
+      ForgotPassword: 'forgot-password', VerifyAccount: 'verify-account',
+      MainTabs: { path: 'app', screens: { Discover: 'discover', Bookings: 'bookings', Activity: 'activity', Account: 'account' } },
+      ProviderTabs: { path: 'provider-app', screens: { Dashboard: 'home', Jobs: 'bookings', Business: 'business', Activity: 'activity', Settings: 'settings' } },
+      Search: 'search', Categories: 'categories',
+      Category: { path: 'categories/:categoryId/:title', parse: { categoryId: Number } },
+      Service: { path: 'services/:serviceId', parse: { serviceId: Number } },
+      Provider: { path: 'providers/:providerId', parse: { providerId: Number } },
+      Request: { path: 'request/:serviceId', parse: { serviceId: Number } },
+      LocationPicker: 'location', SavedLocations: 'saved-locations',
+      Matching: { path: 'matching/:bookingId', parse: { bookingId: Number } },
+      Booking: { path: 'booking/:bookingId', parse: { bookingId: Number } },
+      Notifications: 'notifications', Settings: 'settings', Support: 'support',
+      Review: { path: 'review/:bookingId/:providerName', parse: { bookingId: Number } },
+    },
+  },
+};
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -75,6 +102,7 @@ function CustomerTabs() {
   return (
     <Tabs.Navigator
       initialRouteName="Discover"
+      backBehavior="fullHistory"
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: palette.ink,
@@ -130,6 +158,7 @@ function ProviderWorkspace() {
   return (
     <ProviderTabs.Navigator
       initialRouteName="Dashboard"
+      backBehavior="fullHistory"
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: palette.ink,
@@ -216,7 +245,7 @@ function RootNavigator() {
   };
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} linking={linking}>
       <StatusBar style="dark" />
       {startupError ? (
         <View style={styles.startupNotice}>
