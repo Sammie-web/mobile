@@ -23,6 +23,7 @@ const config: ExpoConfig = {
       'ACCESS_FINE_LOCATION',
       'POST_NOTIFICATIONS',
     ],
+    googleServicesFile: './google-services.json',
   },
   plugins: [
     '@maplibre/maplibre-react-native',

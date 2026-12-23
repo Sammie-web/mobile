@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "848084775400",
+    "project_id": "neybor-48117",
+    "storage_bucket": "neybor-48117.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:848084775400:android:8140f2e07654345ef2745d",
+        "android_client_info": {
+          "package_name": "com.sammieweb.neybor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBRxyDd9YnSBLmCD4qFRga66X3Ky4r3UFI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
