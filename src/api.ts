@@ -437,6 +437,21 @@ function queryString(params: Record<string, string | number | undefined>): strin
 }
 
 export const api = {
+  async payoutWallet() {
+    return request<{ data: { balance_kobo: number; withdrawal_available: boolean; withdrawals: { id: number; status: string; amount_kobo: number }[] } }>('/provider/wallet');
+  },
+  async payoutBanks() {
+    return request<{ data: { name: string; code: string }[] }>('/provider/wallet/banks');
+  },
+  async payoutQuote(amount_kobo: number) {
+    return request<{ data: { fee_kobo: number } }>('/provider/wallet/quote', { method: 'POST', body: jsonBody({ amount_kobo }) });
+  },
+  async payoutResolve(bank_code: string, account_number: string) {
+    return request<{ data: { account_name: string | null } }>('/provider/wallet/resolve', { method: 'POST', body: jsonBody({ bank_code, account_number }) });
+  },
+  async payoutRequest(input: { amount_kobo: number; accepted_fee_kobo: number; bank_code: string; account_number: string; account_name: string; request_key: string }) {
+    return request<{ data: { id: number; status: string } }>('/provider/wallet/withdraw', { method: 'POST', body: jsonBody(input) });
+  },
   async login(email: string, password: string) {
     return request<{ data: Customer; token: string }>('/auth/login', {
       method: 'POST',

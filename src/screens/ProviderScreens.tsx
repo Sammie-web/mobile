@@ -1,4 +1,5 @@
 import { Alert } from '../alerts';
+import { ProviderWallet } from './ProviderWallet';
 import { enableWebPush } from '../webPush';
 import * as SecureStore from '../sessionStorage';
 import { useCallback, useEffect, useState } from 'react';
@@ -904,6 +905,7 @@ export function ProviderSettingsScreen() {
   };
   return (
     <Screen>
+      <ProviderWallet />
       <Label>ACCOUNT & PREFERENCES</Label>
       <Heading subtitle="Manage alerts and account access for your professional workspace.">Settings</Heading>
       <Card>
