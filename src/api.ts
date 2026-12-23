@@ -302,6 +302,10 @@ export function setApiToken(token: string | null): void {
   accessToken = token;
 }
 
+export async function webPushRequest(path: string, method: string, body?: unknown): Promise<unknown> {
+  return request(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -914,6 +918,12 @@ export const api = {
     return request<{ message: string }>('/customer/push-tokens', {
       method: 'POST',
       body: jsonBody({ token, platform }),
+    });
+  },
+
+  async unregisterPushToken(token: string, provider: boolean) {
+    return request(provider ? '/provider/push-tokens' : '/customer/push-tokens', {
+      method: 'DELETE', body: jsonBody({ token }),
     });
   },
 

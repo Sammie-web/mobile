@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { api, setApiToken } from './api';
 import { ApiError } from './api';
+import { removeWebPush } from './webPush';
 import type { Customer, SavedLocation } from './types';
 
 const TOKEN_KEY = 'neybor.customer.token';
@@ -95,6 +96,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
+      await removeWebPush().catch(() => {});
+      const pushToken = await SecureStore.getItemAsync('neybor.push.token').catch(() => null);
+      if (pushToken) {
+        await api.unregisterPushToken(pushToken, user?.role === 'service_provider').catch(() => {});
+        await SecureStore.deleteItemAsync('neybor.push.token');
+      }
       await api.logout();
     } finally {
       await SecureStore.deleteItemAsync(TOKEN_KEY);
@@ -102,7 +109,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setToken(null);
       setUser(null);
     }
-  }, []);
+  }, [user]);
 
   const refreshUser = useCallback(async () => {
     if (!token) {

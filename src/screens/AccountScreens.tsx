@@ -1,4 +1,6 @@
 import { Alert } from '../alerts';
+import { enableWebPush } from '../webPush';
+import * as SecureStore from '../sessionStorage';
 import { useCallback, useState } from 'react';
 import {
   Platform,
@@ -446,14 +448,22 @@ export function SettingsScreen() {
   const [message, setMessage] = useState('');
 
   const enableNotifications = async () => {
-    if (Platform.OS === 'web') {
-      setError('Push alerts are available in the native app. Your activity is still visible here.');
-      return;
-    }
     setError('');
     setMessage('');
     if (!user) {
       setError('Sign in to connect notifications to your account.');
+      return;
+    }
+    if (Platform.OS === 'web') {
+      setLoading(true);
+      try {
+        await enableWebPush();
+        setMessage('Browser notifications are enabled.');
+      } catch (pushError) {
+        setError(serializeApiError(pushError));
+      } finally {
+        setLoading(false);
+      }
       return;
     }
     if (!Device.isDevice) {
@@ -462,6 +472,11 @@ export function SettingsScreen() {
     }
     setLoading(true);
     try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('bookings', {
+          name: 'Booking updates', importance: Notifications.AndroidImportance.HIGH,
+        });
+      }
       const existing = await Notifications.getPermissionsAsync();
       const permission =
         existing.status === 'granted'
@@ -480,6 +495,7 @@ export function SettingsScreen() {
       }
       const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
       await api.registerPushToken(token, Device.osName?.toLowerCase() === 'ios' ? 'ios' : 'android');
+      await SecureStore.setItemAsync('neybor.push.token', token);
       setMessage('Push notifications are enabled on this device.');
     } catch (pushError) {
       setError(serializeApiError(pushError));

@@ -171,6 +171,20 @@ function RootNavigator() {
   const { ready, onboardingComplete, startupError, user } = useApp();
 
   useEffect(() => {
+    if (!user || !navigationRef.isReady() || typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const bookingId = Number(url.searchParams.get('booking'));
+    if (!Number.isSafeInteger(bookingId) || bookingId <= 0) return;
+    if (user.role === 'service_provider') {
+      navigationRef.navigate('ProviderTabs', { screen: 'Jobs' });
+    } else {
+      navigationRef.navigate('Booking', { bookingId });
+    }
+    url.searchParams.delete('booking');
+    window.history.replaceState(null, '', url.toString());
+  }, [user]);
+
+  useEffect(() => {
     const subscription =
       Notifications.addNotificationResponseReceivedListener((response) => {
         const bookingId =

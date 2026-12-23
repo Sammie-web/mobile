@@ -4,4 +4,6 @@ export {
   getPermissionsAsync,
   requestPermissionsAsync,
   getExpoPushTokenAsync,
+  setNotificationChannelAsync,
+  AndroidImportance,
 } from 'expo-notifications';

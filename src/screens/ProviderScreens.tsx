@@ -1,4 +1,6 @@
 import { Alert } from '../alerts';
+import { enableWebPush } from '../webPush';
+import * as SecureStore from '../sessionStorage';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Platform,
@@ -853,7 +855,16 @@ export function ProviderSettingsScreen() {
   };
   const enablePush = async () => {
     if (Platform.OS === 'web') {
-      setError('Push alerts are available in the native app. Your activity is still visible here.');
+      setBusy(true);
+      setError('');
+      try {
+        await enableWebPush();
+        setMessage('Browser notifications are enabled.');
+      } catch (pushError) {
+        setError(serializeApiError(pushError));
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     if (!Device.isDevice) {
@@ -863,6 +874,11 @@ export function ProviderSettingsScreen() {
     setBusy(true);
     setError('');
     try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('bookings', {
+          name: 'Booking updates', importance: Notifications.AndroidImportance.HIGH,
+        });
+      }
       const current = await Notifications.getPermissionsAsync();
       const permission = current.status === 'granted'
         ? current
@@ -878,6 +894,7 @@ export function ProviderSettingsScreen() {
       }
       const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
       await api.registerProviderPushToken(token, Device.osName?.toLowerCase() === 'ios' ? 'ios' : 'android');
+      await SecureStore.setItemAsync('neybor.push.token', token);
       setMessage('Push notifications are enabled on this device.');
     } catch (pushError) {
       setError(serializeApiError(pushError));
